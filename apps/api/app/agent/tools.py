@@ -122,7 +122,7 @@ READ_TOOLS = [
     ToolSpec(
         "get_bookings",
         "Lista las reservas confirmadas que se solapan con un rango de fechas "
-        "(con canal de origen, llegada/salida y número de noches). Úsala para preguntas "
+        "(id, unidad, canal de origen, llegada/salida y número de noches). Úsala para preguntas "
         "sobre reservas; filtra por canal con 'channel' (booking|airbnb|direct) si el "
         "host pregunta por un canal específico.",
         {
@@ -373,7 +373,9 @@ WRITE_TOOLS = [
     ToolSpec(
         "propose_block_availability",
         "Propone CERRAR (bloquear) la disponibilidad de un rango, con filtro opcional por días "
-        "de semana (0=lun..6=dom). No aplica hasta confirmar; omite noches con reserva.",
+        "de semana (0=lun..6=dom). No aplica hasta confirmar; omite noches con reserva. "
+        "'note' opcional: si el anfitrión da un motivo o pide una nota, se guarda como nota "
+        "del calendario en cada noche que quede bloqueada (en la MISMA propuesta).",
         {
             "type": "object",
             "properties": {
@@ -381,8 +383,30 @@ WRITE_TOOLS = [
                 "date_from": _STR,
                 "date_to": _STR,
                 "weekdays": {"type": "array", "items": _INT},
+                "note": _STR,
             },
             "required": ["unit_type_id", "date_from", "date_to"],
+        },
+        True,
+    ),
+    ToolSpec(
+        "propose_calendar_note",
+        "Propone AGREGAR una nota del anfitrión al calendario (memoria privada; no cambia "
+        "precios ni disponibilidad y no se publica a los canales). Elige UNA forma: un día o "
+        "varios seguidos con date_from/date_to (date_to opcional = un solo día); días sueltos "
+        "con 'dates'; o una RESERVA con booking_id (de get_bookings): la nota cubre todas sus "
+        "noches. unit_type_id es obligatorio salvo con booking_id. Una sola propuesta.",
+        {
+            "type": "object",
+            "properties": {
+                "text": _STR,
+                "unit_type_id": _INT,
+                "date_from": _STR,
+                "date_to": _STR,
+                "dates": {"type": "array", "items": _STR},
+                "booking_id": _INT,
+            },
+            "required": ["text"],
         },
         True,
     ),
@@ -559,6 +583,8 @@ async def _exec_read(session: AsyncSession, name: str, args: dict) -> Any:
         res = await session.execute(stmt)
         return [
             {
+                "id": b.id,
+                "unit_type_id": b.unit_type_id,
                 "external_ref": b.external_ref,
                 "channel": b.channel_kind.value,
                 "check_in": b.check_in.isoformat(),
@@ -939,6 +965,97 @@ async def _apply_bulk(session: AsyncSession, channel, action: AgentAction, messa
     )
 
 
+# ---------- notas del calendario (feature 048) ----------
+
+_NOTE_MAX_RANGES = 60
+
+
+def _runs(days: list[date]) -> list[tuple[date, date]]:
+    """Agrupa días en tramos consecutivos [(desde, hasta)], ordenados y sin repetidos."""
+    out: list[tuple[date, date]] = []
+    for d in sorted(set(days)):
+        if out and out[-1][1] + timedelta(days=1) == d:
+            out[-1] = (out[-1][0], d)
+        else:
+            out.append((d, d))
+    return out
+
+
+def _clean_note(text: Any) -> str:
+    from app.services.calendar_note_service import CalendarNoteError, _validate
+
+    try:
+        return _validate(str(text or ""), date.min, date.min)
+    except CalendarNoteError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def _fmt_ranges(ranges: list[tuple[date, date]]) -> str:
+    parts = [a.isoformat() if a == b else f"{a.isoformat()} a {b.isoformat()}" for a, b in ranges]
+    if len(parts) > 6:
+        parts = parts[:6] + [f"y {len(ranges) - 6} tramo(s) más"]
+    return ", ".join(parts)
+
+
+async def _note_ranges(session: AsyncSession, args: dict) -> tuple[int, list[tuple[date, date]], bool]:
+    """Resuelve (unidad, tramos, es_reserva) de la nota. La unidad y la reserva deben ser de
+    la cuenta (principio VI); las noches de una reserva van de la llegada a la víspera de la salida."""
+    from app.models.booking import Booking
+
+    if args.get("booking_id") is not None:
+        bk = await session.get(Booking, _int_or_zero(args["booking_id"]))
+        if bk is None:
+            raise ValueError(f"la reserva {args['booking_id']} no existe")
+        last = max(bk.check_in, bk.check_out - timedelta(days=1))
+        return bk.unit_type_id, [(bk.check_in, last)], True
+    if args.get("unit_type_id") is None:
+        raise ValueError("indica unit_type_id (o booking_id para una reserva).")
+    uid = (await ensure_unit(session, args["unit_type_id"])).id
+    if args.get("dates"):
+        ranges = _runs(_dates(args["dates"]) or [])
+    elif args.get("date_from"):
+        df = date.fromisoformat(args["date_from"])
+        dt = date.fromisoformat(args["date_to"]) if args.get("date_to") else df
+        if dt < df:
+            raise ValueError("la fecha final no puede ser anterior a la inicial.")
+        ranges = [(df, dt)]
+    else:
+        raise ValueError("indica las fechas (date_from/date_to o 'dates') o una reserva (booking_id).")
+    if len(ranges) > _NOTE_MAX_RANGES:
+        raise ValueError(f"son {len(ranges)} tramos (máximo {_NOTE_MAX_RANGES}); agrupa las fechas.")
+    return uid, ranges, False
+
+
+async def _build_note(session: AsyncSession, args: dict) -> Proposal:
+    text = _clean_note(args.get("text"))
+    uid, ranges, is_booking = await _note_ranges(session, args)
+    days = sum((b - a).days + 1 for a, b in ranges)
+    # Se fija lo que se mostró: al confirmar se crean exactamente estos tramos.
+    pinned = {
+        "text": text,
+        "unit_type_id": uid,
+        "ranges": [[a.isoformat(), b.isoformat()] for a, b in ranges],
+    }
+    if is_booking:
+        pinned["booking_id"] = _int_or_zero(args["booking_id"])
+    donde = ("en las noches de la reserva" if is_booking else "en") + f" {_fmt_ranges(ranges)}"
+    summary = f"Propongo agregar la nota «{text}» {donde} ({days} día(s)). ¿Confirmas?"
+    preview = {"kind": "note", "text": text, "ranges": pinned["ranges"], "days": days}
+    return Proposal("propose_calendar_note", pinned, preview, None, summary, False)
+
+
+async def _create_notes(session: AsyncSession, uid: int, text: str, ranges) -> int:
+    from app.services import calendar_note_service
+
+    n = 0
+    for a, b in ranges:
+        await calendar_note_service.create(
+            session, unit_type_id=uid, date_from=a, date_to=b, text=text
+        )
+        n += 1
+    return n
+
+
 BULK_TOOLS = {
     "propose_price_change",
     "propose_discount",
@@ -962,6 +1079,8 @@ async def build_proposal(
             raise ValueError(f"el cambio {args.get('change_id')} no existe")
     if name in BULK_TOOLS:
         return await _build_bulk(session, name, args, language)
+    if name == "propose_calendar_note":
+        return await _build_note(session, args)
     if name in ("propose_set_range", "propose_set_day"):
         uid = int(args["unit_type_id"])
         price = Decimal(str(args["price"]))
@@ -1067,7 +1186,15 @@ async def build_proposal(
         verbo = "bloquear" if act == "block" else "abrir"
         nota = " ⚠️ Es un cambio grande." if prev.reinforced else ""
         omit = f" ({prev.skipped_count} omitida(s))" if prev.skipped_count else ""
-        summary = f"Propongo {verbo} {prev.affected_count} noche(s){omit}.{nota} ¿Confirmas?"
+        con_nota = ""
+        if act == "block" and args.get("note"):
+            # Se valida ANTES de publicar: si fallara al confirmar, el bloqueo ya estaría en
+            # el Channel Manager y la nota no.
+            args = {**args, "note": _clean_note(args["note"])}
+            con_nota = f" y dejar la nota «{args['note']}» en esas noches"
+        elif act == "open":
+            args = {k: v for k, v in args.items() if k != "note"}
+        summary = f"Propongo {verbo} {prev.affected_count} noche(s){omit}{con_nota}.{nota} ¿Confirmas?"
         preview_dict = {
             "action": act,
             "affected": prev.affected_count,
@@ -1090,6 +1217,16 @@ async def apply_proposal(
     tool = action.tool
     if tool in BULK_TOOLS:
         return await _apply_bulk(session, channel, action, message_id, language)
+
+    if tool == "propose_calendar_note":
+        uid = int(args["unit_type_id"])
+        await ensure_unit(session, uid)
+        ranges = [(date.fromisoformat(a), date.fromisoformat(b)) for a, b in args["ranges"]]
+        n = await _create_notes(session, uid, args["text"], ranges)
+        days = sum((b - a).days + 1 for a, b in ranges)
+        return ApplyOutcome(
+            "applied", f"Listo: guardé la nota en {days} día(s) del calendario.", f"notes:{n}"
+        )
 
     if tool in ("propose_set_range", "propose_set_day"):
         uid = int(args["unit_type_id"])
@@ -1200,9 +1337,14 @@ async def apply_proposal(
             return ApplyOutcome("stale", "El estado cambió desde la propuesta; vuelvo a proponer.")
         verbo = "bloqueé" if act == "block" else "reabrí"
         omit = f" ({len(res.skipped)} omitida(s))" if res.skipped else ""
+        extra = ""
+        if act == "block" and args.get("note") and res.applied:
+            # La nota cubre solo las noches que de verdad quedaron bloqueadas.
+            await _create_notes(session, uid, str(args["note"]), _runs(list(res.applied)))
+            extra = " y guardé la nota en esas noches"
         return ApplyOutcome(
             "applied",
-            f"Listo: {verbo} {len(res.applied)} noche(s){omit} y publiqué la disponibilidad.",
+            f"Listo: {verbo} {len(res.applied)} noche(s){omit}{extra} y publiqué la disponibilidad.",
             f"availability:{len(res.applied)}",
         )
 
