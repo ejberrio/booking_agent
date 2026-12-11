@@ -78,6 +78,9 @@ async def test_lecturas_del_agente_de_b(session, other_session):
 async def test_propuestas_del_agente_de_b_sobre_a(session, other_session):
     unit_a, promo_a, conv_a, change_a = await _seed(session, "A", "100")
     await _seed(other_session, "B", "200")
+    booking_a = (await session.execute(
+        select(Booking.id).where(Booking.external_ref == "bk-A")
+    )).scalar_one()
     cases = [
         ("propose_set_day", {"unit_type_id": unit_a.id, "day": str(D1), "price": 350000}),
         ("propose_set_range", {"unit_type_id": unit_a.id, "date_from": str(D1),
@@ -87,6 +90,8 @@ async def test_propuestas_del_agente_de_b_sobre_a(session, other_session):
         ("propose_delete_promotion", {"promotion_id": promo_a.id}),
         ("propose_retire_offer_promotion", {"promotion_id": promo_a.id}),
         ("propose_rollback", {"change_id": change_a}),
+        ("propose_calendar_note", {"unit_type_id": unit_a.id, "text": "x", "date_from": str(D1)}),
+        ("propose_calendar_note", {"text": "x", "booking_id": booking_a}),
     ]
     for name, args in cases:
         with pytest.raises(ValueError, match="no existe"):
