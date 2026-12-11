@@ -17,6 +17,20 @@ const es = {
   bookings: (n: number) => `${n} ${n === 1 ? "reserva" : "reservas"}`,
   recentSuggestions: "Sugerencias recientes",
   noPendingSuggestions: "Sin sugerencias pendientes.",
+  // Feature 049: Panorama accionable.
+  open: "Abrir",
+  seeAll: "Ver todo",
+  openCalendar: "Abrir el calendario del mes",
+  openSuggestions: "Ver y aplicar las sugerencias",
+  openOffers: "Ver promociones y ofertas",
+  manageConnection: "Gestionar la conexión",
+  upcomingArrivals: "Próximas llegadas",
+  noUpcoming: "Sin llegadas en los próximos 7 días.",
+  arrivesToday: "Llega hoy",
+  arrivesTomorrow: "Llega mañana",
+  arrivesOn: (d: string) => `Llega el ${d}`,
+  unreadMessages: (n: number) => `Tienes ${n} mensaje${n === 1 ? "" : "s"} de huéspedes sin leer`,
+  reply: "Responder",
 };
 
 type Shape = typeof es;
@@ -38,6 +52,19 @@ const en: Shape = {
   bookings: (n: number) => `${n} ${n === 1 ? "booking" : "bookings"}`,
   recentSuggestions: "Recent suggestions",
   noPendingSuggestions: "No pending suggestions.",
+  open: "Open",
+  seeAll: "See all",
+  openCalendar: "Open this month's calendar",
+  openSuggestions: "Review and apply suggestions",
+  openOffers: "See promotions and offers",
+  manageConnection: "Manage the connection",
+  upcomingArrivals: "Upcoming arrivals",
+  noUpcoming: "No arrivals in the next 7 days.",
+  arrivesToday: "Arrives today",
+  arrivesTomorrow: "Arrives tomorrow",
+  arrivesOn: (d: string) => `Arrives ${d}`,
+  unreadMessages: (n: number) => `You have ${n} unread guest message${n === 1 ? "" : "s"}`,
+  reply: "Reply",
 };
 
 const pt: Shape = {
@@ -57,6 +84,19 @@ const pt: Shape = {
   bookings: (n: number) => `${n} ${n === 1 ? "reserva" : "reservas"}`,
   recentSuggestions: "Sugestões recentes",
   noPendingSuggestions: "Nenhuma sugestão pendente.",
+  open: "Abrir",
+  seeAll: "Ver tudo",
+  openCalendar: "Abrir o calendário do mês",
+  openSuggestions: "Ver e aplicar as sugestões",
+  openOffers: "Ver promoções e ofertas",
+  manageConnection: "Gerenciar a conexão",
+  upcomingArrivals: "Próximas chegadas",
+  noUpcoming: "Sem chegadas nos próximos 7 dias.",
+  arrivesToday: "Chega hoje",
+  arrivesTomorrow: "Chega amanhã",
+  arrivesOn: (d: string) => `Chega em ${d}`,
+  unreadMessages: (n: number) => `Você tem ${n} mensage${n === 1 ? "m" : "ns"} de hóspedes não lida${n === 1 ? "" : "s"}`,
+  reply: "Responder",
 };
 
 const catalog = { es, en, pt };
