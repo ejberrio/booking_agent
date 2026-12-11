@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { UnitGate } from "@/components/account/unit-gate";
@@ -80,20 +81,23 @@ function ProfitabilityContent() {
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi label={t.netAvg} value={money(s.net_monthly_avg)} hint={t.last12} />
+        {/* Feature 050: sin arriendo de referencia, la tarjeta lleva a llenarlo. */}
         <Kpi
           label={t.vsRent}
           value={s.rent_monthly == null ? "·" : money(s.net_monthly_avg - s.rent_monthly)}
           hint={s.rent_monthly == null ? t.noRent : `${money(s.rent_monthly)} / ${m.profitability.month.toLowerCase()}`}
+          href={s.rent_monthly == null ? "#profit-settings" : undefined}
         />
-        <Kpi label={t.occupancy} value={`${s.occupancy} %`} hint={t.last12} />
+        <Kpi label={t.occupancy} value={`${s.occupancy} %`} hint={t.last12} href="/calendar" />
         <Kpi
           label={t.breakeven}
           value={s.breakeven_nights == null ? "·" : String(s.breakeven_nights)}
           hint={s.breakeven_nights == null ? t.noRent : t.breakevenHint(s.breakeven_nights)}
+          href={s.breakeven_nights == null ? "#profit-settings" : undefined}
         />
       </div>
 
-      <Card className="space-y-3">
+      <Card id="profit-settings" className="scroll-mt-20 space-y-3">
         <div>
           <CardTitle>{t.settingsTitle}</CardTitle>
           <CardDescription>{t.settingsHint}</CardDescription>
@@ -136,7 +140,9 @@ function ProfitabilityContent() {
               {d.months.map((r) => (
                 <tr key={r.month} className={cn("border-t border-border", r.future && "text-muted-foreground")}>
                   <td className="py-1 pr-2 whitespace-nowrap capitalize">
-                    {label(r.month)}
+                    <Link href={`/calendar?month=${r.month}`} className="font-semibold text-primary hover:underline">
+                      {label(r.month)}
+                    </Link>
                     {r.estimated && <Badge variant="warning" className="ml-1">{t.estimated}</Badge>}
                     {r.future && <span className="ml-1 text-[10px]">· {t.future}</span>}
                   </td>
@@ -174,8 +180,8 @@ function Bar({ r, max, rent }: { r: ProfitabilityMonth; max: number; rent: numbe
           style={{ bottom: h(rent) }} />
       )}
       <div
-        className={cn("w-full max-w-6 rounded-t", r.future ? "bg-muted" : good ? "bg-green-500/70" : "bg-amber-500/70",
-          r.net < 0 && "bg-red-500/60")}
+        className={cn("w-full max-w-6 rounded-t", r.future ? "bg-muted" : good ? "bg-success/70" : "bg-accent/70",
+          r.net < 0 && "bg-danger/60")}
         style={{ height: h(r.net) }}
       />
       <span className="mt-1 text-[9px] text-muted-foreground">{r.month.slice(5)}</span>

@@ -242,6 +242,13 @@ async def notify(
     return sent
 
 
+def _booking_url(ev) -> str:
+    """Feature 050: el aviso abre el calendario en la unidad y la primera noche."""
+    url = f"/calendar?month={ev.check_in:%Y-%m}&day={ev.check_in.isoformat()}"
+    unit = getattr(ev, "unit_type_id", None)
+    return f"{url}&unit={unit}" if unit else url
+
+
 async def notify_booking_events(
     session: AsyncSession, events: list, *, sender: PushSender | None = None
 ) -> int:
@@ -261,7 +268,7 @@ async def notify_booking_events(
                 fingerprint=f"{ev.status}:{ev.check_in.isoformat()}:{ev.check_out.isoformat()}",
                 title=t[ev.kind],
                 body=f"{channel} · {_range(ev.check_in, ev.check_out, lang)}",
-                url=f"/calendar?month={ev.check_in:%Y-%m}",
+                url=_booking_url(ev),
                 pref=PREF_BOOKINGS,
                 sender=sender,
             )

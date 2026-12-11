@@ -37,7 +37,7 @@ export default function CalendarPage() {
 
 function CalendarPageContent() {
   const { m } = useI18n();
-  const [unitTypeId] = useActiveUnit();
+  const [unitTypeId, setUnitTypeId] = useActiveUnit();
   const qc = useQueryClient();
   const now = new Date();
   const [ym, setYm] = useState({ year: now.getFullYear(), month: now.getMonth() });
@@ -89,7 +89,18 @@ function CalendarPageContent() {
     // `?month=YYYY-MM` (p. ej. desde un aviso de reserva en el celular, feature 025).
     const month = /^(\d{4})-(\d{2})$/.exec(params.get("month") ?? "");
     if (month) setYm({ year: Number(month[1]), month: Number(month[2]) - 1 });
+    // Feature 050: `?day=YYYY-MM-DD` deja el día seleccionado (con sus reservas y notas) y
+    // `?unit=<id>` abre esa unidad (p. ej. desde un aviso o desde Mensajes/Registro).
+    const unit = Number(params.get("unit"));
+    if (unit > 0) setUnitTypeId(unit);
+    const day = /^(\d{4})-(\d{2})-\d{2}$/.exec(params.get("day") ?? "");
+    if (day) {
+      setYm({ year: Number(day[1]), month: Number(day[2]) - 1 });
+      setSelection({ from: day[0], to: day[0] });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al abrir la página
   }, []);
+  const manual = useQuery({ queryKey: ["manual"], queryFn: api.manualOverview, staleTime: 5 * 60_000 });
 
   // Sugerencias vigentes (proposed y con al menos un día no pasado) por fecha.
   const today = ymd(new Date());
@@ -277,6 +288,7 @@ function CalendarPageContent() {
                   selection.from === selection.to ? bookingsOfNight(selection.from) : []
                 }
                 notes={notesCovering(selection.from, selection.to)}
+                canMessage={manual.data?.channel_mode === "connected"}
               />
             )}
             <RangeEditor unitTypeId={unitTypeId} selection={selection} onApplied={() => refetch()} />

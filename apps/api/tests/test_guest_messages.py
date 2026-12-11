@@ -96,7 +96,7 @@ async def test_hilo_marca_leido_y_envio_valida_canal(session):
     a = FakeMsgs(MSGS)
     t = await svc.thread(session, a, "B1")
     assert [m["source"] for m in t["messages"]] == ["guest", "internalNote"] and a.marked == ["B1"]
-    assert t["can_reply"]
+    assert t["can_reply"] and t["unit_type_id"]
     await svc.send(session, a, "B1", "  El check-in es a las 3 pm.  ")
     assert a.sent == [("B1", "El check-in es a las 3 pm.")]
     with pytest.raises(svc.MessagesError):

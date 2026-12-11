@@ -192,6 +192,7 @@ async def test_otra_cuenta_no_ve_el_registro(session, other_session):
     b = await _booking(session)
     await svc.ensure(session, b.id)
     await session.commit()
+    assert (await svc.detail(session, b.id, TODAY))["unit_type_id"] == b.unit_type_id
     with pytest.raises(LookupError):
         await svc.detail(other_session, b.id, TODAY)
     assert (await svc.overview(other_session, TODAY)) == []

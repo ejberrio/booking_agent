@@ -126,7 +126,9 @@ async def test_eventos_de_reserva_y_un_solo_aviso_por_cambio(session):
 
     ev = await sync([rb, past])
     assert [(e.kind, e.ref) for e in ev] == [("new", "900")]  # la reserva pasada no avisa
-    assert sender.sent[0].data == {"url": f"/calendar?month={CI:%Y-%m}"}
+    url = sender.sent[0].data["url"]
+    assert url.startswith(f"/calendar?month={CI:%Y-%m}&day={CI.isoformat()}&unit=")
+    assert ev[0].unit_type_id and url.endswith(f"&unit={ev[0].unit_type_id}")
     assert "Booking.com" in sender.sent[0].body and GUEST not in sender.sent[0].body + sender.sent[0].title
 
     assert await sync([rb, past]) == [] and len(sender.sent) == 1  # sin cambios → nada

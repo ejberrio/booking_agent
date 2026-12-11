@@ -394,7 +394,7 @@ async def detail(session: AsyncSession, booking_id: int, today: date) -> dict:
     return {
         "booking_id": b.id, "ref": b.external_ref, "channel": b.channel_kind.value,
         "check_in": b.check_in.isoformat(), "check_out": b.check_out.isoformat(),
-        "guest_name": b.guest_name,
+        "guest_name": b.guest_name, "unit_type_id": b.unit_type_id,
         "unit": (await session.get(UnitType, b.unit_type_id)).name if b.unit_type_id else None,
         "accommodation": (s.accommodation or {}).get(str(b.unit_type_id)) or "Apartamento",
         "status": reg.status if reg else None,

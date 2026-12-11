@@ -5,6 +5,7 @@ import { ArrowLeft, Copy, ExternalLink, Link2, Send } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { BookingLinks } from "@/components/booking/booking-links";
 import { GuestForm, checkinUrl, emptyGuests } from "@/components/registration/guest-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -162,6 +163,7 @@ function Detail({ bookingId, onBack }: { bookingId: number; onBack: () => void }
   const t = m.registration;
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["registration", bookingId], queryFn: () => api.registration(bookingId) });
+  const manual = useQuery({ queryKey: ["manual"], queryFn: api.manualOverview, staleTime: 5 * 60_000 });
   const [data, setData] = useState<GuestData>(emptyGuests);
   const [cost, setCost] = useState("");
   const [errors, setErrors] = useState<Record<string, string[]> | undefined>();
@@ -236,6 +238,12 @@ function Detail({ bookingId, onBack }: { bookingId: number; onBack: () => void }
             {CHANNEL[d.channel] ?? d.channel} · {d.unit ?? ""} · {shortRange(d.check_in, d.check_out, lang)}
             {d.filled_by ? ` · ${d.filled_by === "guest" ? t.byGuest : t.byHost}` : ""}
           </CardDescription>
+          <div className="-mx-2 mt-1">
+            <BookingLinks
+              calendar={{ checkIn: d.check_in, unitTypeId: d.unit_type_id }}
+              messagesRef={manual.data?.channel_mode === "connected" ? d.ref : null}
+            />
+          </div>
         </div>
       </div>
 
