@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
+import { BookingLinks } from "@/components/booking/booking-links";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -15,11 +16,12 @@ interface Props {
   selection: { from: string; to: string };
   bookings: BookingView[]; // reservas cuya noche cae en el día seleccionado (solo si es un día)
   notes: CalendarNote[]; // notas que cubren la selección
+  canMessage?: boolean; // feature 050: canal conectado → enlace a Mensajes
 }
 
 /** Detalle del día/rango seleccionado (feature 016): reservas (solo lectura) y
  *  notas del host (memoria local — nunca tocan el Channel Manager). */
-export function DayInfoPanel({ unitTypeId, selection, bookings, notes }: Props) {
+export function DayInfoPanel({ unitTypeId, selection, bookings, notes, canMessage }: Props) {
   const { m } = useI18n();
   const CHANNEL_NAMES: Record<string, string> = {
     booking: "Booking.com",
@@ -92,6 +94,12 @@ export function DayInfoPanel({ unitTypeId, selection, bookings, notes }: Props) 
                   {m.calendar.bookingStatus[b.status] ?? b.status}
                   {b.external_ref ? ` · ${m.calendar.ref} ${b.external_ref}` : ""}
                 </p>
+                <div className="-mx-2 pt-1">
+                  <BookingLinks
+                    registrationId={b.id}
+                    messagesRef={canMessage ? b.external_ref : null}
+                  />
+                </div>
               </div>
             ))}
           </div>

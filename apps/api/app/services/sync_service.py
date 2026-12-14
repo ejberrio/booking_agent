@@ -51,6 +51,7 @@ class BookingEvent:
     check_in: date
     check_out: date
     status: str
+    unit_type_id: int | None = None  # feature 050: el aviso abre la unidad y el día
 
 
 def _map_channel(token: str | None) -> ChannelKind:
@@ -223,6 +224,7 @@ async def import_remote(
                     check_in=b.check_in,
                     check_out=b.check_out,
                     status=b.status.value,
+                    unit_type_id=b.unit_type_id,
                 )
             )
     run = SyncRun(direction=SyncDirection.inbound, status=SyncStatus.running)

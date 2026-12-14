@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, IdCard, Sparkles } from "lucide-react";
 import Link from "next/link";
+import { BookingLinks } from "@/components/booking/booking-links";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -156,6 +157,12 @@ function ThreadView({ booking, onBack }: { booking: string; onBack: () => void }
           <CardDescription>
             {CHANNEL[d.channel] ?? d.channel} · {d.unit ?? ""} · {t.stay(dateWithYear(d.check_in, lang), dateWithYear(d.check_out, lang))}
           </CardDescription>
+          <div className="-mx-2 mt-1">
+            <BookingLinks
+              calendar={{ checkIn: d.check_in, unitTypeId: d.unit_type_id }}
+              registrationId={d.booking_id}
+            />
+          </div>
         </div>
       </div>
 

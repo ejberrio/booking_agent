@@ -755,7 +755,7 @@ export type Conversation = {
 export type Inbox = { available: boolean; conversations: Conversation[]; unread: number };
 export type GuestMessage = { id: number | null; source: "guest" | "host" | "system" | "internalNote"; time: string | null; text: string };
 export type Thread = Omit<Conversation, "unread" | "last_time" | "last_source" | "last_text"> & {
-  booking_id: number; can_reply: boolean; messages: GuestMessage[];
+  booking_id: number; unit_type_id: number | null; can_reply: boolean; messages: GuestMessage[];
 };
 
 // Feature 046: registro de huéspedes (TRA / SIRE).
@@ -782,7 +782,7 @@ export type RegistrationOverview = { bookings: RegistrationRow[]; settings: Regi
 export type RegistrationDetail = Omit<RegistrationRow, "guests" | "foreign"> & {
   accommodation: string; data: GuestData | null; cost_cop: string | null; cost_proposed: string | null;
   tra_code: number | null; tra_companions: { i: number; code?: number; error?: string }[] | null;
-  editable: boolean;
+  editable: boolean; unit_type_id: number | null;
 };
 export type CheckinInfo = {
   unit: string | null; city: string | null; check_in: string; check_out: string; submitted: boolean;
