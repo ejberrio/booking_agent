@@ -61,7 +61,7 @@ async def _seed(session, name, ref):
 async def test_lecturas_del_agente_de_b(session, other_session):
     unit_a, *_ = await _seed(session, "A", "100")
     await _seed(other_session, "B", "200")
-    for name in ("get_calendar", "get_history", "get_offer_promotions"):
+    for name in ("get_calendar", "get_history", "get_offer_promotions", "get_profitability"):
         res = await tools.exec_read(
             other_session, name,
             {"unit_type_id": unit_a.id, "date_from": str(D1), "date_to": str(D1)},
@@ -73,6 +73,11 @@ async def test_lecturas_del_agente_de_b(session, other_session):
     refs_a = [b["external_ref"] for b in await tools.exec_read(session, "get_bookings", rng)]
     refs_b = [b["external_ref"] for b in await tools.exec_read(other_session, "get_bookings", rng)]
     assert refs_a == ["bk-A"] and refs_b == ["bk-B"]
+    # Feature 051: estado y registros de B no muestran nada de A; el hilo de A "no existe".
+    regs_b = await tools.exec_read(other_session, "get_registrations", {})
+    assert [r["unit"] for r in regs_b["bookings"]] == ["B-3BR"]
+    status_b = await tools.exec_read(other_session, "get_platform_status", {})
+    assert [u["name"] for u in status_b["units"]] == ["B-3BR"]
 
 
 async def test_propuestas_del_agente_de_b_sobre_a(session, other_session):
@@ -92,6 +97,9 @@ async def test_propuestas_del_agente_de_b_sobre_a(session, other_session):
         ("propose_rollback", {"change_id": change_a}),
         ("propose_calendar_note", {"unit_type_id": unit_a.id, "text": "x", "date_from": str(D1)}),
         ("propose_calendar_note", {"text": "x", "booking_id": booking_a}),
+        ("propose_registration_link", {"booking_id": booking_a}),
+        ("propose_guest_message", {"booking_ref": "bk-A", "text": "hola"}),
+        ("propose_profitability_settings", {"unit_type_id": unit_a.id, "reference_rent": 1}),
     ]
     for name, args in cases:
         with pytest.raises(ValueError, match="no existe"):
