@@ -8,13 +8,14 @@ los servicios de la feature 003, con origen=chat.
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agent import platform_tools
+from app.agent.specs import ApplyOutcome, Proposal, ToolSpec  # noqa: F401 — reexporta
 from app.api.routes.sync import get_adapter
 from app.models.agent import AgentAction
 from app.models.audit import PriceChangeLog
@@ -32,34 +33,6 @@ from app.services import (
 
 REINFORCE_DAYS = 14
 REINFORCE_VARIATION = Decimal("0.25")
-
-
-@dataclass
-class ToolSpec:
-    name: str
-    description: str
-    parameters: dict
-    is_write: bool
-    # Feature 032: alias y herramientas viejas que siguen funcionando pero no se ofrecen
-    # al modelo (confundían: precio único por rango, promociones legacy).
-    hidden: bool = False
-
-
-@dataclass
-class Proposal:
-    tool: str
-    arguments: dict
-    preview: dict
-    fingerprint: str | None
-    summary: str
-    reinforced: bool
-
-
-@dataclass
-class ApplyOutcome:
-    status: str  # "applied" | "stale"
-    summary: str
-    applied_ref: str | None = None
 
 
 _INT = {"type": "integer"}
@@ -433,6 +406,9 @@ CONTROL_TOOLS = [
     ToolSpec("cancel_pending", "Cancela la propuesta pendiente.", {"type": "object", "properties": {}}, True),
 ]
 
+# Feature 051: herramientas de plataforma (estado, rentabilidad, registro, mensajes).
+READ_TOOLS += platform_tools.READ_TOOLS
+WRITE_TOOLS += platform_tools.WRITE_TOOLS
 ALL_TOOLS = {t.name: t for t in READ_TOOLS + WRITE_TOOLS + CONTROL_TOOLS}
 
 
@@ -481,6 +457,8 @@ async def exec_read(session: AsyncSession, name: str, args: dict) -> Any:
 
 
 async def _exec_read(session: AsyncSession, name: str, args: dict) -> Any:
+    if name in platform_tools.READ_NAMES:
+        return await platform_tools.exec_read(session, name, args)
     if name == "get_offer_promotions":
         promos = await offer_promotion_service.list_promotions(session, int(args["unit_type_id"]))
         return [
@@ -1079,6 +1057,8 @@ async def build_proposal(
             raise ValueError(f"el cambio {args.get('change_id')} no existe")
     if name in BULK_TOOLS:
         return await _build_bulk(session, name, args, language)
+    if name in platform_tools.WRITE_NAMES:
+        return await platform_tools.build_proposal(session, name, args)
     if name == "propose_calendar_note":
         return await _build_note(session, args)
     if name in ("propose_set_range", "propose_set_day"):
@@ -1217,6 +1197,8 @@ async def apply_proposal(
     tool = action.tool
     if tool in BULK_TOOLS:
         return await _apply_bulk(session, channel, action, message_id, language)
+    if tool in platform_tools.WRITE_NAMES:
+        return await platform_tools.apply_proposal(session, tool, args)
 
     if tool == "propose_calendar_note":
         uid = int(args["unit_type_id"])

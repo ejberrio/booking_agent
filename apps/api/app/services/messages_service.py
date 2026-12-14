@@ -104,11 +104,12 @@ async def _booking_or_404(session: AsyncSession, ref: str) -> Booking:
     return b
 
 
-async def thread(session: AsyncSession, adapter, ref: str) -> dict:
+async def thread(session: AsyncSession, adapter, ref: str, *, mark_read: bool = True) -> dict:
+    """`mark_read=False` (feature 051): el chat lee sin quitar el aviso de "sin leer"."""
     b = await _booking_or_404(session, ref)
     msgs = await adapter.get_messages(booking_ids=[ref], max_age=999)
     msgs.sort(key=lambda m: str(m.get("time") or ""))
-    if any(m.get("source") == "guest" and not m.get("read") for m in msgs):
+    if mark_read and any(m.get("source") == "guest" and not m.get("read") for m in msgs):
         try:
             await adapter.mark_messages_read(ref)
         except Exception:  # noqa: BLE001 — marcar leído no debe impedir leer
