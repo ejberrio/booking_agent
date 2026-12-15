@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { BookingLinks } from "@/components/booking/booking-links";
+import { DirectBookingActions } from "@/components/calendar/direct-booking-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -85,19 +86,22 @@ export function DayInfoPanel({ unitTypeId, selection, bookings, notes, canMessag
                   <span className="font-medium">
                     {b.guest_name ?? <span className="text-muted-foreground">{m.calendar.noGuestName}</span>}
                   </span>
-                  <Badge variant="muted">{CHANNEL_NAMES[b.channel] ?? b.channel}</Badge>
+                  <Badge variant={b.source === "host" ? "default" : "muted"}>
+                    {b.source === "host" ? m.calendar.direct.badge : (CHANNEL_NAMES[b.channel] ?? b.channel)}
+                  </Badge>
                 </div>
                 <p className="text-muted-foreground">
                   {b.check_in} → {b.check_out} · {m.common.nights(b.nights)}
                 </p>
                 <p className="text-[10px] text-muted-foreground">
                   {m.calendar.bookingStatus[b.status] ?? b.status}
-                  {b.external_ref ? ` · ${m.calendar.ref} ${b.external_ref}` : ""}
+                  {b.external_ref && b.source !== "host" ? ` · ${m.calendar.ref} ${b.external_ref}` : ""}
                 </p>
+                {b.source === "host" && <DirectBookingActions booking={b} />}
                 <div className="-mx-2 pt-1">
                   <BookingLinks
                     registrationId={b.id}
-                    messagesRef={canMessage ? b.external_ref : null}
+                    messagesRef={canMessage && b.channel !== "direct" ? b.external_ref : null}
                   />
                 </div>
               </div>

@@ -34,3 +34,8 @@ class Booking(Base, AccountOwned, TimestampMixin):
     amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
     commission: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
     currency: Mapped[str | None] = mapped_column(String(3), nullable=True)
+    # Feature 052: "channel" = llegó de un canal/iCal; "host" = reserva directa que el anfitrión
+    # registró a mano (external_ref "host-…"; la sync y el iCal nunca la tocan).
+    source: Mapped[str] = mapped_column(String(10), default="channel", server_default="channel")
+    # Aseo de esta estancia; None = el valor por defecto de Rentabilidad.
+    cleaning_cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)

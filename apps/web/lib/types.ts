@@ -333,6 +333,11 @@ export interface BookingView {
   nights: number;
   status: string;
   external_ref: string | null;
+  // Feature 052: "host" = reserva directa registrada por el anfitrión.
+  source: "channel" | "host";
+  amount: string | null;
+  currency: string | null;
+  cleaning_cost: string | null;
 }
 
 export interface CalendarNote {
@@ -702,6 +707,8 @@ export type ProfitabilityMonth = {
   commission: number;
   cleaning: number;
   fixed: number;
+  utilities: number;
+  utilities_estimated: boolean;
   net: number;
   adr: number | null;
   reference_rent: number | null;
@@ -714,6 +721,7 @@ export type Profitability = {
   unit_type_id: number;
   settings: { reference_rent: number | null; fixed_costs: number | null; cleaning_per_stay: number | null };
   months: ProfitabilityMonth[];
+  utility_bills: { month: string; kind: "utilities" | "internet"; amount: number }[];
   summary: {
     months: number;
     occupancy: number;

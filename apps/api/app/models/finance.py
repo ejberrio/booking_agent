@@ -20,11 +20,26 @@ class UnitFinance(Base, AccountOwned, TimestampMixin):
     unit_type_id: Mapped[int] = mapped_column(ForeignKey("unit_type.id"), index=True)
     # Arriendo mensual de referencia (lo que daría un arriendo tradicional), en la moneda local.
     reference_rent: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
-    # Costos fijos al mes que en un arriendo tradicional pagaría el inquilino: servicios,
-    # internet, administración, software (Beds24), reposición…
+    # Otros costos fijos al mes: administración, software (Beds24), reposición… Desde la
+    # feature 052 los servicios (agua-energía-gas e internet) van mes a mes en UnitUtilityBill.
     fixed_costs: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
     # Aseo por estancia (lo que paga el anfitrión, aunque el huésped pague tarifa de limpieza).
     cleaning_per_stay: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
+
+
+UTILITY_KINDS = ("utilities", "internet")  # agua-energía-gas (una factura) e internet
+
+
+class UnitUtilityBill(Base, AccountOwned, TimestampMixin):
+    """Factura de servicios de un mes (feature 052). Un mes sin factura usa la última conocida."""
+
+    __tablename__ = "unit_utility_bill"
+    __table_args__ = (UniqueConstraint("unit_type_id", "month", "kind", name="uq_unit_utility_bill"),)
+
+    unit_type_id: Mapped[int] = mapped_column(ForeignKey("unit_type.id"), index=True)
+    month: Mapped[date] = mapped_column(Date)  # primer día del mes
+    kind: Mapped[str] = mapped_column(String(20))
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
 
 
 class FxRate(Base, TimestampMixin):
