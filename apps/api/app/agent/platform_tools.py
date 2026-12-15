@@ -52,7 +52,8 @@ READ_TOOLS = [
     ToolSpec(
         "get_profitability",
         "Rentabilidad mensual de una unidad (últimos 12 meses y 3 futuros) frente a un arriendo "
-        "tradicional: noches, ocupación, ingreso bruto, comisión, limpieza, costos fijos, neto, "
+        "tradicional: noches, ocupación, ingreso bruto, comisión, limpieza, otros costos fijos, "
+        "servicios del mes (agua-energía-gas e internet; estimados si falta la factura), neto, "
         "diferencia contra el arriendo, punto de equilibrio y los valores configurados "
         "(arriendo de referencia, costos fijos mensuales, limpieza por estadía). Montos en la "
         "moneda de la propiedad ('currency').",
@@ -115,8 +116,8 @@ WRITE_TOOLS = [
     ToolSpec(
         "propose_profitability_settings",
         "Propone cambiar los valores de Rentabilidad de una unidad: reference_rent (arriendo "
-        "tradicional mensual de referencia), fixed_costs (costos fijos mensuales: administración, "
-        "servicios, internet…) y cleaning_per_stay (limpieza por estadía). Pasa SOLO los que el "
+        "tradicional mensual de referencia), fixed_costs (OTROS costos fijos mensuales: "
+        "administración, software…; los servicios e internet van aparte, mes a mes) y cleaning_per_stay (limpieza por estadía). Pasa SOLO los que el "
         "anfitrión quiere cambiar; 0 los deja en cero y null no cambia. Montos en la moneda de "
         "la propiedad.",
         {
@@ -219,7 +220,7 @@ async def _exec_read(session: AsyncSession, name: str, args: dict) -> Any:
         unit = await ensure_unit(session, args.get("unit_type_id"))
         rep = await profitability_service.report(session, unit.id)
         keep = ("month", "future", "estimated", "nights", "occupancy", "stays", "gross",
-                "commission", "cleaning", "fixed", "net", "vs_rent")
+                "commission", "cleaning", "fixed", "utilities", "utilities_estimated", "net", "vs_rent")
         return {
             "currency": rep["currency"],
             "settings": rep["settings"],

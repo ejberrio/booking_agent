@@ -1,5 +1,6 @@
 """Rentabilidad mensual de una unidad frente a un arriendo tradicional (feature 042)."""
 
+from datetime import date
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -39,6 +40,30 @@ async def save_profitability_settings(req: SettingsIn, session: AsyncSession = D
     await profitability_service.save_settings(
         session, req.unit_type_id, reference_rent=req.reference_rent,
         fixed_costs=req.fixed_costs, cleaning_per_stay=req.cleaning_per_stay,
+    )
+    await session.commit()
+    return await profitability_service.report(session, req.unit_type_id)
+
+
+class UtilitiesIn(BaseModel):
+    """Facturas de servicios de un mes (feature 052). null = borrar ese valor."""
+
+    unit_type_id: int
+    month: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
+    utilities: Decimal | None = Field(default=None, ge=0, le=10**9)
+    internet: Decimal | None = Field(default=None, ge=0, le=10**9)
+
+
+@router.put("/utilities")
+async def save_utilities(req: UtilitiesIn, session: AsyncSession = Depends(get_session)):
+    from app.models.property import UnitType
+
+    if await session.get(UnitType, req.unit_type_id) is None:
+        raise HTTPException(status_code=404, detail="No existe esa unidad")
+    y, m = (int(x) for x in req.month.split("-"))
+    await profitability_service.save_utilities(
+        session, req.unit_type_id, date(y, m, 1),
+        {"utilities": req.utilities, "internet": req.internet},
     )
     await session.commit()
     return await profitability_service.report(session, req.unit_type_id)

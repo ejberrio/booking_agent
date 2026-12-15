@@ -5,9 +5,9 @@ const es = {
     "Lo que te deja la renta corta cada mes, después de comisiones, aseo y costos fijos, frente a lo que te daría un arriendo tradicional.",
   settingsTitle: "Tus números",
   settingsHint:
-    "Se usan solo para este informe. Costos fijos: lo que en un arriendo pagaría el inquilino (servicios, internet, administración, Beds24, reposición).",
+    "Se usan solo para este informe. Otros costos fijos: administración, Beds24, reposición… Los servicios e internet van abajo, mes a mes.",
   rent: "Arriendo tradicional de referencia (al mes)",
-  fixed: "Costos fijos al mes",
+  fixed: "Otros costos fijos al mes",
   cleaning: "Aseo por estancia",
   save: "Guardar",
   saved: "Guardado",
@@ -22,7 +22,7 @@ const es = {
   nights: "Noches",
   gross: "Ingreso",
   commission: "Comisiones",
-  costs: "Aseo + fijos",
+  costs: "Costos",
   net: "Neto",
   diff: "vs. arriendo",
   estimated: "estimado",
@@ -33,6 +33,16 @@ const es = {
   worse: "peor que el arriendo",
   empty: "Aún no hay reservas en este periodo.",
   usdNote: "Las reservas de Airbnb en dólares se pasan a pesos con la TRM del día de llegada.",
+  utilitiesTitle: "Servicios del mes",
+  utilitiesHint:
+    "Lo que pagaste cada mes. Si un mes no tiene factura se usa la última que registraste (queda como estimado).",
+  utilitiesMonth: "Mes",
+  utilitiesBill: "Agua, energía y gas",
+  internetBill: "Internet",
+  utilitiesSaved: "Servicios guardados",
+  utilitiesNone: "Aún no has registrado facturas de servicios.",
+  utilitiesEst: "servicios estimados",
+  costsHint: "Costos = aseo + servicios del mes + otros costos fijos.",
 };
 
 type Shape = typeof es;
@@ -43,9 +53,9 @@ const en: Shape = {
     "What short-term renting leaves you each month after commissions, cleaning and fixed costs, compared with a traditional long-term lease.",
   settingsTitle: "Your numbers",
   settingsHint:
-    "Used only for this report. Fixed costs: what a long-term tenant would pay (utilities, internet, building fees, Beds24, replacements).",
+    "Used only for this report. Other fixed costs: building fees, Beds24, replacements… Utilities and internet go below, month by month.",
   rent: "Reference long-term rent (per month)",
-  fixed: "Fixed costs per month",
+  fixed: "Other fixed costs per month",
   cleaning: "Cleaning per stay",
   save: "Save",
   saved: "Saved",
@@ -60,7 +70,7 @@ const en: Shape = {
   nights: "Nights",
   gross: "Income",
   commission: "Commissions",
-  costs: "Cleaning + fixed",
+  costs: "Costs",
   net: "Net",
   diff: "vs. rent",
   estimated: "estimated",
@@ -71,6 +81,16 @@ const en: Shape = {
   worse: "worse than renting",
   empty: "No bookings in this period yet.",
   usdNote: "Airbnb bookings in US dollars are converted with the official rate (TRM) of the arrival date.",
+  utilitiesTitle: "Monthly utilities",
+  utilitiesHint:
+    "What you paid each month. A month without a bill uses the last one you entered (marked as estimated).",
+  utilitiesMonth: "Month",
+  utilitiesBill: "Water, power and gas",
+  internetBill: "Internet",
+  utilitiesSaved: "Utilities saved",
+  utilitiesNone: "You haven't entered any utility bills yet.",
+  utilitiesEst: "utilities estimated",
+  costsHint: "Costs = cleaning + the month's utilities + other fixed costs.",
 };
 
 const pt: Shape = {
@@ -79,9 +99,9 @@ const pt: Shape = {
     "Quanto a locação por temporada te deixa por mês, depois de comissões, limpeza e custos fixos, comparado com um aluguel tradicional.",
   settingsTitle: "Seus números",
   settingsHint:
-    "Usados só neste relatório. Custos fixos: o que um inquilino de longo prazo pagaria (contas, internet, condomínio, Beds24, reposição).",
+    "Usados só neste relatório. Outros custos fixos: condomínio, Beds24, reposição… As contas e a internet vão abaixo, mês a mês.",
   rent: "Aluguel tradicional de referência (por mês)",
-  fixed: "Custos fixos por mês",
+  fixed: "Outros custos fixos por mês",
   cleaning: "Limpeza por estadia",
   save: "Salvar",
   saved: "Salvo",
@@ -96,7 +116,7 @@ const pt: Shape = {
   nights: "Noites",
   gross: "Receita",
   commission: "Comissões",
-  costs: "Limpeza + fixos",
+  costs: "Custos",
   net: "Líquido",
   diff: "vs. aluguel",
   estimated: "estimado",
@@ -107,6 +127,16 @@ const pt: Shape = {
   worse: "pior que o aluguel",
   empty: "Ainda não há reservas neste período.",
   usdNote: "As reservas do Airbnb em dólares são convertidas com a cotação oficial (TRM) do dia de chegada.",
+  utilitiesTitle: "Contas do mês",
+  utilitiesHint:
+    "O que você pagou a cada mês. Um mês sem conta usa a última registrada (fica como estimado).",
+  utilitiesMonth: "Mês",
+  utilitiesBill: "Água, luz e gás",
+  internetBill: "Internet",
+  utilitiesSaved: "Contas salvas",
+  utilitiesNone: "Você ainda não registrou contas.",
+  utilitiesEst: "contas estimadas",
+  costsHint: "Custos = limpeza + contas do mês + outros custos fixos.",
 };
 
 const catalog = { es, en, pt };

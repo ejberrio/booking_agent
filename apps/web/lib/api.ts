@@ -351,6 +351,19 @@ export const api = {
     req<{ deleted: number }>(
       `/admin/market-bands?city=${encodeURIComponent(city)}&bedrooms=${bedrooms}`, { method: "DELETE" },
     ),
+  // Feature 052: reservas directas y servicios por mes.
+  createDirectBooking: (body: {
+    unit_type_id: number; check_in: string; check_out: string; amount: number;
+    cleaning_cost?: number | null; guest_name?: string | null;
+  }) => req<{ id: number; closed_nights: number; note: string | null }>(`/bookings/direct`, {
+    method: "POST", body: JSON.stringify(body),
+  }),
+  updateBooking: (id: number, body: { amount?: number; cleaning_cost?: number | null; guest_name?: string | null }) =>
+    req<{ id: number }>(`/bookings/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  cancelDirectBooking: (id: number, reopen: boolean) =>
+    req<{ reopened_nights: number }>(`/bookings/${id}/cancel`, { method: "POST", body: JSON.stringify({ reopen }) }),
+  saveUtilities: (body: { unit_type_id: number; month: string; utilities: number | null; internet: number | null }) =>
+    req<Profitability>(`/profitability/utilities`, { method: "PUT", body: JSON.stringify(body) }),
   profitability: (unitTypeId: number) =>
     req<Profitability>(`/profitability?unit_type_id=${unitTypeId}`),
   saveProfitabilitySettings: (body: {

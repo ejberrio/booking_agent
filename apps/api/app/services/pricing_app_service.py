@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.channels.base import ChannelManager
@@ -134,21 +134,29 @@ async def get_kpis(
         )
     ).all()
     nights: dict[str, int] = {kind.value: 0 for kind in ChannelKind}
+    booked: set[date] = set()
     for kind, check_in, check_out in rows:
         first = max(check_in, date_from)
         last = min(check_out, date_to + timedelta(days=1))
         nights[kind.value] += max(0, (last - first).days)
+        d = first
+        while d < last:
+            booked.add(d)
+            d += timedelta(days=1)
 
-    blocked = (
+    # Feature 052: una noche bloqueada que ya tiene reserva (p. ej. una reserva directa
+    # registrada sobre días que el anfitrión había bloqueado) cuenta como reservada, no ambas.
+    blocked_days = (
         await session.execute(
-            select(func.count()).where(
+            select(CalendarDay.date).where(
                 CalendarDay.unit_type_id == unit_type_id,
                 CalendarDay.date >= date_from,
                 CalendarDay.date <= date_to,
                 CalendarDay.is_blocked.is_(True),
             )
         )
-    ).scalar_one()
+    ).scalars().all()
+    blocked = sum(1 for d in blocked_days if d not in booked)
 
     return {
         "date_from": date_from,

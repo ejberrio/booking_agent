@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { PriceCalendar } from "@/components/calendar/price-calendar";
 import { RangeEditor } from "@/components/calendar/range-editor";
 import { DayInfoPanel } from "@/components/calendar/day-info-panel";
+import { DirectBookingForm } from "@/components/calendar/direct-booking-form";
 import { ExtendPricesDialog } from "@/components/calendar/extend-prices-dialog";
 import { HorizonBanner } from "@/components/calendar/horizon-banner";
 import { OffersPanel } from "@/components/calendar/offers-panel";
@@ -291,6 +292,7 @@ function CalendarPageContent() {
                 canMessage={manual.data?.channel_mode === "connected"}
               />
             )}
+            {selection && <DirectBookingForm unitTypeId={unitTypeId} selection={selection} />}
             <RangeEditor unitTypeId={unitTypeId} selection={selection} onApplied={() => refetch()} />
             {channelPrices && (
               <Card>

@@ -17,7 +17,7 @@ from app.models.audit import PriceChangeLog, PromotionChangeLog
 from app.models.availability import AvailabilityChangeLog
 from app.models.booking import Booking
 from app.models.calendar import CalendarDay, CalendarNote, Rate
-from app.models.finance import FxRate, UnitFinance
+from app.models.finance import FxRate, UnitFinance, UnitUtilityBill
 from app.models.market import (
     Event,
     EventReport,
@@ -44,6 +44,7 @@ __all__ = [
     "MarketOccupancy",
     "FxRate",
     "UnitFinance",
+    "UnitUtilityBill",
     "EventReport",
     "CityScan",
     "PublicMetric",
