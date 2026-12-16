@@ -16,7 +16,7 @@ from app.models.intelligence import IntelligenceRun, MarketReference, ScanConfig
 from app.models.audit import PriceChangeLog, PromotionChangeLog
 from app.models.availability import AvailabilityChangeLog
 from app.models.booking import Booking
-from app.models.calendar import CalendarDay, CalendarNote, Rate
+from app.models.calendar import CalendarDay, CalendarNote, MinStayChange, Rate
 from app.models.finance import FxRate, UnitFinance, UnitUtilityBill
 from app.models.market import (
     Event,
@@ -69,6 +69,7 @@ __all__ = [
     "Channel",
     "UnitType",
     "CalendarDay",
+    "MinStayChange",
     "CalendarNote",
     "Rate",
     "PricingRule",

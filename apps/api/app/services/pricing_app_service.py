@@ -72,7 +72,7 @@ async def get_calendar(
         ).scalars()
     }
     cal = {
-        c.date: (int(c.units_available), bool(c.is_blocked))
+        c.date: (int(c.units_available), bool(c.is_blocked), c.min_stay)
         for c in (
             await session.execute(
                 select(CalendarDay).where(
@@ -100,7 +100,7 @@ async def get_calendar(
     views: list[CalendarDayView] = []
     for day in _date_range(date_from, date_to):
         base = rates.get(day)
-        avail, blocked = cal.get(day, (None, False))
+        avail, blocked, min_stay = cal.get(day, (None, False, None))
         views.append(
             CalendarDayView(
                 date=day,
@@ -109,6 +109,7 @@ async def get_calendar(
                 available=avail,
                 is_blocked=blocked,
                 promotions=[p.name for p in promos if p.start_date <= day <= p.end_date],
+                min_stay=min_stay,
             )
         )
     return views

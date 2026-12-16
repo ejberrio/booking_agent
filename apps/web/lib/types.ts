@@ -5,6 +5,7 @@ export interface CalendarDay {
   available: number | null;
   is_blocked: boolean;
   promotions: string[];
+  min_stay?: number | null;
 }
 
 export type AvailabilityAction = "block" | "open";
@@ -795,4 +796,15 @@ export type RegistrationDetail = Omit<RegistrationRow, "guests" | "foreign"> & {
 export type CheckinInfo = {
   unit: string | null; city: string | null; check_in: string; check_out: string; submitted: boolean;
   max_companions: number; motives: string[];
+};
+
+// Feature 053: estadía mínima.
+export type MinStayRange = { from: string; to: string; nights: number };
+export type MinStayOverview = {
+  unit_type_id: number;
+  default: number | null;
+  default_chosen: boolean;
+  exceptions: MinStayRange[];
+  manual: boolean;
+  max_nights: number;
 };

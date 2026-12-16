@@ -281,6 +281,7 @@ class Beds24V2Adapter:
                 "endDate": date_to.isoformat(),
                 "includePrices": "true",
                 "includeNumAvail": "true",
+                "includeMinStay": "true",
             },
         )
         out: list[RemoteRate] = []
@@ -293,6 +294,8 @@ class Beds24V2Adapter:
                     continue
                 price = Decimal(str(entry.get("price1", 0) or 0))
                 avail = int(entry.get("numAvail", 0) or 0)
+                ms = entry.get("minStay")
+                min_stay = int(ms) if isinstance(ms, (int, float)) and ms > 0 else None
                 for day in _days(span_from, span_to):
                     out.append(
                         RemoteRate(
@@ -300,6 +303,7 @@ class Beds24V2Adapter:
                             date=day,
                             price=price,
                             available=avail,
+                            min_stay=min_stay,
                         )
                     )
         return out
@@ -497,6 +501,54 @@ class Beds24V2Adapter:
         else:
             detail = None
         return WriteResult(ok=ok, verified=verified, detail=detail, unconfirmed=avail_mismatch)
+
+    # --- Estadía mínima (feature 053) ---
+    # Probado contra la cuenta real (16-dic-2026): POST calendar con `minStay` por rango se
+    # guarda tal cual y el GET con includeMinStay lo devuelve; cada día tiene su valor.
+
+    async def get_min_stay(
+        self, room_external_id: str, date_from: date, date_to: date
+    ) -> dict[date, int]:
+        data = await self._request(
+            "GET",
+            "inventory/rooms/calendar",
+            params={
+                "roomId": room_external_id,
+                "startDate": date_from.isoformat(),
+                "endDate": date_to.isoformat(),
+                "includeMinStay": "true",
+            },
+        )
+        out: dict[date, int] = {}
+        for room in data.get("data", []) if isinstance(data, dict) else []:
+            for entry in room.get("calendar", []):
+                try:
+                    span_from = date.fromisoformat(entry["from"])
+                    span_to = date.fromisoformat(entry["to"])
+                    nights = int(entry.get("minStay") or 0)
+                except (KeyError, ValueError, TypeError):
+                    continue
+                for day in _days(span_from, span_to):
+                    out[day] = nights
+        return out
+
+    async def set_min_stay_range(
+        self, room_external_id: str, date_from: date, date_to: date, nights: int
+    ) -> WriteResult:
+        body = [
+            {
+                "roomId": int(room_external_id),
+                "calendar": [
+                    {"from": date_from.isoformat(), "to": date_to.isoformat(), "minStay": int(nights)}
+                ],
+            }
+        ]
+        await self._request("POST", "inventory/rooms/calendar", json_body=body)
+        got = await self.get_min_stay(room_external_id, date_from, date_to)
+        wrong = [d for d in _days(date_from, date_to) if got.get(d) != int(nights)]
+        if wrong:
+            return WriteResult(True, False, f"{len(wrong)} noche(s) no confirmadas al releer")
+        return WriteResult(True, True)
 
     # --- Promociones vía fixed price sobre una oferta (feature 011) ---
 

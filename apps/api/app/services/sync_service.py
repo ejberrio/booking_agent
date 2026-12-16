@@ -321,6 +321,8 @@ async def import_remote(
                     cal_by_day[rate.date] = cd
                 else:
                     cd.units_available = rate.available
+                if rate.min_stay is not None:  # feature 053
+                    cd.min_stay = rate.min_stay
             await session.flush()
 
         # Reservas: por propiedad, asignadas a su unidad, con su canal REAL de

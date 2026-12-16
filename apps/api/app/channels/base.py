@@ -57,6 +57,8 @@ class RemoteRate:
     date: date
     price: Decimal
     available: int = 0
+    # Feature 053: estadía mínima del día en el CM (None = el proveedor no la reporta).
+    min_stay: int | None = None
 
 
 @dataclass(frozen=True)
@@ -184,6 +186,16 @@ class ChannelManager(Protocol):
         ...
 
     # --- Promociones vía 'fixed price' sobre una oferta (feature 011) ---
+
+    # Feature 053: estadía mínima (noches) por día. El mínimo de la unidad en Beds24 exige
+    # permiso write:properties, que el token no tiene: el "por defecto" se aplica día a día.
+    async def get_min_stay(
+        self, room_external_id: str, date_from: date, date_to: date
+    ) -> dict[date, int]: ...
+
+    async def set_min_stay_range(
+        self, room_external_id: str, date_from: date, date_to: date, nights: int
+    ) -> WriteResult: ...
 
     async def set_fixed_price(self, fp: RemoteFixedPrice) -> FixedPriceWriteResult:
         """Crea (sin external_id) o modifica (con external_id) una promoción."""

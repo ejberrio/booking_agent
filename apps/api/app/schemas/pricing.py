@@ -38,6 +38,7 @@ class CalendarDayView:
     available: int | None  # None = sin datos sincronizados (no confundir con 0 = sin disponibilidad)
     is_blocked: bool = False  # True = cerrada manualmente por el host (distinta de reservada)
     promotions: list[str] = field(default_factory=list)
+    min_stay: int | None = None  # feature 053: noches mínimas según el CM (None = desconocida)
 
 
 @dataclass
