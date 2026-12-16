@@ -68,6 +68,25 @@
   --shadow-card: var(--card-shadow);
 }
 
+/* Respaldo mientras cargan las fuentes de app/fonts (layout.tsx): mismas métricas que
+   generaba next/font/google, para que el texto no salte al cambiar de fuente. */
+@font-face {
+  font-family: "Fraunces Fallback";
+  src: local("Times New Roman");
+  ascent-override: 84.71%;
+  descent-override: 22.09%;
+  line-gap-override: 0%;
+  size-adjust: 115.45%;
+}
+@font-face {
+  font-family: "Nunito Sans Fallback";
+  src: local("Arial");
+  ascent-override: 99.71%;
+  descent-override: 34.82%;
+  line-gap-override: 0%;
+  size-adjust: 101.39%;
+}
+
 @layer base {
   /* Títulos de página y sección en Fraunces (serif cálida); el resto en Nunito Sans. */
   h1,
