@@ -19,6 +19,8 @@ class CalendarDay(Base, AccountOwned, TimestampMixin):
     date: Mapped[date] = mapped_column(Date, index=True)
     units_available: Mapped[int] = mapped_column(Integer, default=0)
     is_blocked: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Feature 053: estadía mínima del día (noches) según el CM. NULL = desconocida.
+    min_stay: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class CalendarNote(Base, AccountOwned, TimestampMixin):
@@ -45,3 +47,17 @@ class Rate(Base, AccountOwned, TimestampMixin):
     unit_type_id: Mapped[int] = mapped_column(ForeignKey("unit_type.id"), index=True)
     date: Mapped[date] = mapped_column(Date, index=True)
     base_price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+
+
+class MinStayChange(Base, AccountOwned, TimestampMixin):
+    """Auditoría de cambios de estadía mínima (feature 053). Sin fechas = el mínimo por defecto."""
+
+    __tablename__ = "min_stay_change"
+
+    unit_type_id: Mapped[int] = mapped_column(ForeignKey("unit_type.id"), index=True)
+    date_from: Mapped[date | None] = mapped_column(Date, nullable=True)
+    date_to: Mapped[date | None] = mapped_column(Date, nullable=True)
+    nights: Mapped[int] = mapped_column(Integer)
+    previous: Mapped[str] = mapped_column(String(200), default="")
+    origin: Mapped[str] = mapped_column(String(20), default="manual")
+    verified: Mapped[bool] = mapped_column(Boolean, default=True)

@@ -202,6 +202,26 @@ class SimulatedChannelAdapter:
     ) -> WriteResult:
         return OK
 
+    # Feature 053: la verdad es la base local (el servicio ya escribió CalendarDay.min_stay).
+    async def get_min_stay(self, room_external_id: str, date_from: date, date_to: date) -> dict[date, int]:
+        unit = await self._unit(room_external_id)
+        if unit is None:
+            return {}
+        rows = await self.session.execute(
+            select(CalendarDay.date, CalendarDay.min_stay).where(
+                CalendarDay.unit_type_id == unit.id,
+                CalendarDay.date >= date_from,
+                CalendarDay.date <= date_to,
+                CalendarDay.min_stay.is_not(None),
+            )
+        )
+        return {d: int(n) for d, n in rows.all()}
+
+    async def set_min_stay_range(
+        self, room_external_id: str, date_from: date, date_to: date, nights: int
+    ) -> WriteResult:
+        return OK
+
     async def set_fixed_price(self, fp: RemoteFixedPrice) -> FixedPriceWriteResult:
         return FixedPriceWriteResult(True, True, fp.external_id or next(_fixed_ids), "simulado")
 

@@ -11,6 +11,7 @@ from app.api.routes import (
     auth,
     bookings,
     calendar_notes,
+    min_stay,
     connection,
     events,
     chat,
@@ -40,6 +41,7 @@ api_router.include_router(sync.router, prefix="/sync", tags=["sync"], dependenci
 api_router.include_router(pricing.router, prefix="/pricing", tags=["pricing"], dependencies=_ctx)
 api_router.include_router(suggestions.router, prefix="/suggestions", tags=["suggestions"], dependencies=_ctx)
 api_router.include_router(bookings.router, prefix="/bookings", tags=["bookings"], dependencies=_ctx)
+api_router.include_router(min_stay.router, prefix="/min-stay", tags=["min-stay"], dependencies=_ctx)
 api_router.include_router(calendar_notes.router, prefix="/calendar-notes", tags=["calendar-notes"], dependencies=_ctx)
 api_router.include_router(secrets.router, prefix="/settings/secrets", tags=["secrets"], dependencies=_ctx)
 api_router.include_router(pois.router, tags=["pois"], dependencies=_ctx)  # /pois y /scan-config

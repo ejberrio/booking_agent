@@ -8,6 +8,7 @@ import { PriceCalendar } from "@/components/calendar/price-calendar";
 import { RangeEditor } from "@/components/calendar/range-editor";
 import { DayInfoPanel } from "@/components/calendar/day-info-panel";
 import { DirectBookingForm } from "@/components/calendar/direct-booking-form";
+import { MinStayRangeForm } from "@/components/min-stay/min-stay-card";
 import { ExtendPricesDialog } from "@/components/calendar/extend-prices-dialog";
 import { HorizonBanner } from "@/components/calendar/horizon-banner";
 import { OffersPanel } from "@/components/calendar/offers-panel";
@@ -293,6 +294,7 @@ function CalendarPageContent() {
               />
             )}
             {selection && <DirectBookingForm unitTypeId={unitTypeId} selection={selection} />}
+            {selection && <MinStayRangeForm unitTypeId={unitTypeId} selection={selection} />}
             <RangeEditor unitTypeId={unitTypeId} selection={selection} onApplied={() => refetch()} />
             {channelPrices && (
               <Card>

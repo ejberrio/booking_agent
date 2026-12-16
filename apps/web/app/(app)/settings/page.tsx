@@ -13,6 +13,7 @@ import { UsageCard } from "@/components/account/usage-card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
+import { MinStayCard } from "@/components/min-stay/min-stay-card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useActiveUnit } from "@/lib/active-unit";
@@ -841,6 +842,7 @@ export default function SettingsPage() {
 
       <MinPriceCard />
 
+      <MinStayCard />
       <ChannelOffsetsCard />
 
       <PoisCard />

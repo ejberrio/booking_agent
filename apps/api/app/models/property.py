@@ -66,5 +66,7 @@ class UnitType(Base, AccountOwned, TimestampMixin):
     # del nombre ("Three-Bedroom", "3BR", "3 habitaciones") o no se usa.
     bedrooms: Mapped[int | None] = mapped_column(nullable=True)
     external_ref: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # Feature 053: estadía mínima por defecto elegida en StayLever (se aplica día a día).
+    min_stay_default: Mapped[int | None] = mapped_column(nullable=True)
 
     property: Mapped[Property] = relationship(back_populates="unit_types")

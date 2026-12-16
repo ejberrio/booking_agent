@@ -28,7 +28,13 @@ from app.models.enums import ChannelKind, SuggestionStatus, SyncDirection
 from app.models.market import PriceSuggestion
 from app.models.property import UnitType
 from app.models.sync import SyncRun
-from app.services import messages_service, profitability_service, registration_service, secret_service
+from app.services import (
+    messages_service,
+    min_stay_service,
+    profitability_service,
+    registration_service,
+    secret_service,
+)
 from app.services.usage_service import local_today
 
 _INT = {"type": "integer"}
@@ -57,6 +63,14 @@ READ_TOOLS = [
         "diferencia contra el arriendo, punto de equilibrio y los valores configurados "
         "(arriendo de referencia, costos fijos mensuales, limpieza por estadía). Montos en la "
         "moneda de la propiedad ('currency').",
+        {"type": "object", "properties": {"unit_type_id": _INT}, "required": ["unit_type_id"]},
+        False,
+    ),
+    ToolSpec(
+        "get_min_stay",
+        "Estadía mínima (noches) de una unidad: el mínimo por defecto y las fechas de los "
+        "próximos 12 meses con un mínimo distinto (excepciones). Es lo que ven Booking.com y "
+        "Airbnb por el channel manager.",
         {"type": "object", "properties": {"unit_type_id": _INT}, "required": ["unit_type_id"]},
         False,
     ),
@@ -133,6 +147,23 @@ WRITE_TOOLS = [
         True,
     ),
 ]
+
+WRITE_TOOLS.append(
+    ToolSpec(
+        "propose_min_stay",
+        "Propone cambiar la estadía mínima (noches) de una unidad en los canales. Sin "
+        "date_from/date_to cambia el mínimo POR DEFECTO de todas las fechas futuras, respetando "
+        "las fechas que ya tienen otro mínimo. Con date_from/date_to (YYYY-MM-DD, noches) fija "
+        "una EXCEPCIÓN para esas noches (p. ej. 1 noche el día de un concierto). nights entre 1 "
+        "y 30. Requiere confirmación del anfitrión.",
+        {
+            "type": "object",
+            "properties": {"unit_type_id": _INT, "nights": _INT, "date_from": _STR, "date_to": _STR},
+            "required": ["unit_type_id", "nights"],
+        },
+        True,
+    )
+)
 
 WRITE_NAMES = {t.name for t in WRITE_TOOLS}
 READ_NAMES = {t.name for t in READ_TOOLS}
@@ -227,6 +258,11 @@ async def _exec_read(session: AsyncSession, name: str, args: dict) -> Any:
             "summary": rep["summary"],
             "months": [{k: r.get(k) for k in keep} for r in rep["months"]],
         }
+    if name == "get_min_stay":
+        from app.agent.tools import ensure_unit
+
+        unit = await ensure_unit(session, args.get("unit_type_id"))
+        return await min_stay_service.overview(session, unit.id, local_today(), days=365)
     if name == "get_registrations":
         today = local_today()
         rows = await registration_service.overview(session, today)
@@ -413,7 +449,49 @@ async def _build(session: AsyncSession, name: str, args: dict) -> Proposal:
         summary = f"Propongo actualizar la rentabilidad de {unit.name}: " + "; ".join(changes) + ". ¿Confirmas?"
         return Proposal(name, pinned, {"kind": "profitability", "changes": changes}, None, summary, False)
 
+    if name == "propose_min_stay":
+        return await _min_stay_proposal(session, args)
+
     raise ValueError(f"herramienta desconocida: {name}")
+
+
+def _iso(value: Any, field: str):
+    from datetime import date
+
+    try:
+        return date.fromisoformat(str(value))
+    except ValueError:
+        raise ValueError(f"{field} debe ser una fecha YYYY-MM-DD") from None
+
+
+async def _min_stay_proposal(session: AsyncSession, args: dict) -> Proposal:
+    from app.agent.tools import ensure_unit
+
+    unit = await ensure_unit(session, args.get("unit_type_id"))
+    nights = min_stay_service._nights(args.get("nights"))
+    noun = "noche" if nights == 1 else "noches"
+    today = local_today()
+    info = await min_stay_service.overview(session, unit.id, today, days=365)
+    df, dt = args.get("date_from"), args.get("date_to") or args.get("date_from")
+    if df:
+        start, end = min_stay_service.check_range(_iso(df, "date_from"), _iso(dt, "date_to"), today)
+        pinned = {"unit_type_id": unit.id, "nights": nights, "date_from": start.isoformat(),
+                  "date_to": end.isoformat()}
+        span = f"el {start.isoformat()}" if start == end else f"del {start.isoformat()} al {end.isoformat()}"
+        summary = (f"Propongo que en {unit.name} la estadía mínima {span} sea de {nights} {noun} en Booking.com y Airbnb"
+                   + (f" (el mínimo por defecto es {info['default']})" if info["default"] else "")
+                   + ". ¿Confirmas?")
+        preview = {"kind": "min_stay", "scope": "dates", "nights": nights,
+                   "date_from": start.isoformat(), "date_to": end.isoformat()}
+    else:
+        pinned = {"unit_type_id": unit.id, "nights": nights}
+        kept = len(info["exceptions"])
+        summary = (f"Propongo que la estadía mínima por defecto de {unit.name} sea de {nights} {noun}"
+                   + (f" (hoy es {info['default']})" if info["default"] else "")
+                   + (f". Mantengo {kept} rango(s) de fechas con un mínimo distinto" if kept else "")
+                   + ". Se aplica en Booking.com y Airbnb. ¿Confirmas?")
+        preview = {"kind": "min_stay", "scope": "default", "nights": nights, "previous": info["default"]}
+    return Proposal("propose_min_stay", pinned, preview, None, summary, False)
 
 
 def _channel(b: Booking) -> str:
@@ -468,5 +546,32 @@ async def _apply(session: AsyncSession, tool: str, args: dict) -> ApplyOutcome:
         }
         await profitability_service.save_settings(session, unit.id, **merged)
         return ApplyOutcome("applied", "Listo: actualicé los valores de Rentabilidad.", f"finance:{unit.id}")
+
+    if tool == "propose_min_stay":
+        from app.agent.tools import ensure_unit
+
+        unit = await ensure_unit(session, args["unit_type_id"])
+        adapter = get_adapter(session)
+        try:
+            if args.get("date_from"):
+                res = await min_stay_service.apply_range(
+                    session, adapter, unit_type_id=unit.id, date_from=_iso(args["date_from"], "date_from"),
+                    date_to=_iso(args["date_to"], "date_to"), nights=args["nights"],
+                    today=local_today(), origin="chat",
+                )
+                done = f"Listo: estadía mínima de {res['nights']} noche(s) del {res['from']} al {res['to']}."
+            else:
+                res = await min_stay_service.apply_default(
+                    session, adapter, unit_type_id=unit.id, nights=args["nights"],
+                    today=local_today(), origin="chat",
+                )
+                done = f"Listo: la estadía mínima por defecto ahora es de {res['nights']} noche(s)."
+        finally:
+            await adapter.aclose()
+        if is_manual(session):
+            done += " Tu cuenta está sin channel manager: cámbialo también en cada plataforma."
+        elif not res["verified"]:
+            done += " Ojo: el channel manager no lo confirmó del todo al releer; revisa en unos minutos."
+        return ApplyOutcome("applied", done, f"min_stay:{unit.id}")
 
     raise ValueError(f"herramienta desconocida: {tool}")

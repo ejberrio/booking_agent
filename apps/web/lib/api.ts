@@ -1,6 +1,7 @@
 import { getActiveLang } from "@/lib/i18n/core";
 import { trServer } from "@/lib/i18n/server-messages";
 import type {
+  MinStayOverview,
   IcalReport,
   ManualListingsInput,
   ManualOverview,
@@ -351,6 +352,16 @@ export const api = {
     req<{ deleted: number }>(
       `/admin/market-bands?city=${encodeURIComponent(city)}&bedrooms=${bedrooms}`, { method: "DELETE" },
     ),
+  // Feature 053: estadía mínima.
+  getMinStay: (unitTypeId: number) => req<MinStayOverview>(`/min-stay?unit_type_id=${unitTypeId}`),
+  setMinStayDefault: (body: { unit_type_id: number; nights: number }) =>
+    req<{ nights: number; kept_exceptions: number; verified: boolean; manual: boolean }>(`/min-stay/default`, {
+      method: "PUT", body: JSON.stringify(body),
+    }),
+  setMinStayRange: (body: { unit_type_id: number; nights: number; date_from: string; date_to: string }) =>
+    req<{ nights: number; days: number; verified: boolean; manual: boolean }>(`/min-stay/range`, {
+      method: "PUT", body: JSON.stringify(body),
+    }),
   // Feature 052: reservas directas y servicios por mes.
   createDirectBooking: (body: {
     unit_type_id: number; check_in: string; check_out: string; amount: number;

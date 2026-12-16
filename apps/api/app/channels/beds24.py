@@ -236,6 +236,13 @@ class Beds24Adapter:
     async def set_calendar_entries(self, room_external_id: str, entries) -> WriteResult:
         raise ChannelError("La API V1 no soporta escritura de calendario; usa la V2.")
 
+    async def get_min_stay(self, room_external_id, date_from, date_to):
+        return {}
+
+    async def set_min_stay_range(self, room_external_id, date_from, date_to, nights) -> WriteResult:
+        raise ChannelError("La API V1 no soporta escritura de estadía mínima; usa la V2.")
+
+
     # --- Ajuste de precio por canal (feature 013) ---
     # V1 es legacy de solo lectura: no expone channel settings.
 
