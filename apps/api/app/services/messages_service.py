@@ -5,6 +5,8 @@
 - Enviar sale por el canal de la reserva (Airbnb o Booking.com vía Beds24).
 - La sugerencia de la IA recibe el hilo ANONIMIZADO (sin nombre, correo, teléfono, documentos
   ni enlaces) y el anfitrión la edita: nada se envía solo. No se guardan prompt ni respuesta.
+- Feature 054: la sugerencia también recibe la memoria del anfitrión (datos fijos) y algunas
+  respuestas suyas a OTROS huéspedes (anonimizadas) para imitar su estilo.
 - Nunca se escriben mensajes ni nombres en logs.
 """
 
@@ -21,6 +23,7 @@ from app.db.tenancy import current_account_id
 from app.models.booking import Booking
 from app.models.enums import ChannelKind
 from app.models.property import UnitType
+from app.services import host_fact_service
 
 INBOX_DAYS = 90
 CACHE_SECONDS = 60
@@ -169,8 +172,54 @@ _SYSTEM = (
     "breve, cordial y concreta al último mensaje del huésped, en el MISMO idioma del huésped. "
     "No inventes datos que no estén en el contexto (horarios, claves, direcciones, precios): si "
     "faltan, deja un espacio entre corchetes para que el anfitrión lo complete, p. ej. [hora de "
-    "check-in]. No incluyas saludos con nombres. Responde solo con el texto del mensaje."
+    "check-in]. Las claves y códigos de acceso van SIEMPRE como espacio, p. ej. [clave wifi]. "
+    "No incluyas saludos con nombres. Responde solo con el texto del mensaje."
 )
+_FACTS_INTRO = (
+    "DATOS DEL ANFITRIÓN (fijos y confiables; úsalos cuando respondan la pregunta, traducidos al "
+    "idioma del huésped):"
+)
+_STYLE_INTRO = (
+    "RESPUESTAS ANTERIORES DEL ANFITRIÓN a otros huéspedes. Imita su tono, largo, saludos y "
+    "despedidas, y sus frases habituales. NO copies de ellas fechas, montos ni datos de esas "
+    "otras reservas; para datos fijos usa solo los DATOS DEL ANFITRIÓN:"
+)
+STYLE_EXAMPLES = 6
+_STYLE_MIN, _STYLE_MAX = 15, 600
+_WORD = re.compile(r"[a-záéíóúñüç]{4,}", re.I)
+_STOP = {"hola", "gracias", "para", "como", "este", "esta", "pero", "porque", "tengo", "tienen",
+         "quiero", "puedo", "sobre", "hello", "thanks", "with", "have", "that", "this", "there",
+         "would", "obrigado", "obrigada", "voce", "você", "muito", "buenas", "buenos", "días"}
+
+
+def _words(text: str) -> set[str]:
+    return {w.lower() for w in _WORD.findall(text or "")} - _STOP
+
+
+async def style_examples(session: AsyncSession, adapter, ref: str, question: str,
+                         *, limit: int = STYLE_EXAMPLES) -> list[str]:
+    """Respuestas del anfitrión en OTRAS conversaciones (últimos 90 días, leídas en vivo y sin
+    guardar), anonimizadas y ordenadas por parecido con la pregunta y luego por recientes."""
+    msgs = await _all(session, adapter)
+    hosts = [m for m in msgs if m.get("source") == "host" and str(m.get("bookingId")) != str(ref)
+             and _STYLE_MIN <= len(str(m.get("message") or "").strip()) <= _STYLE_MAX]
+    if not hosts:
+        return []
+    bookings = await _bookings(session, {str(m.get("bookingId")) for m in hosts})
+    q = _words(question)
+    scored, seen = [], set()
+    for m in hosts:
+        b = bookings.get(str(m.get("bookingId")))
+        if b is None:  # reserva de otra cuenta o no conectada
+            continue
+        text = redact(str(m.get("message")).strip(), [b.guest_name] if b.guest_name else [])
+        key = " ".join(text.lower().split())
+        if key in seen:
+            continue
+        seen.add(key)
+        scored.append((len(q & _words(text)), str(m.get("time") or ""), text))
+    scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    return [t for _, _, t in scored[:limit]]
 
 
 @dataclass
@@ -192,9 +241,20 @@ async def suggest(session: AsyncSession, adapter, llm, ref: str, *, model: str) 
     )
     lines = [f"{'Huésped' if m['source'] == 'guest' else 'Anfitrión'}: {redact(m['text'], names)}"
              for m in convo]
+    last_guest = next(m["text"] for m in reversed(convo) if m["source"] == "guest")
+    parts = [context]
+    if facts := await host_fact_service.prompt_block(session):
+        parts.append(f"{_FACTS_INTRO}\n{facts}")
+    try:
+        examples = await style_examples(session, adapter, ref, last_guest)
+    except Exception:  # noqa: BLE001 — sin ejemplos la sugerencia sigue funcionando
+        examples = []
+    if examples:
+        parts.append(_STYLE_INTRO + "\n" + "\n".join(f"«{e}»" for e in examples))
+    parts.append("Conversación:\n" + "\n".join(lines))
     resp = await llm.chat(
         messages=[{"role": "system", "content": _SYSTEM},
-                  {"role": "user", "content": context + "\n\nConversación:\n" + "\n".join(lines)}],
+                  {"role": "user", "content": "\n\n".join(parts)}],
         tools=[], model=model,
     )
     text = redact((resp.content or "").strip(), names)

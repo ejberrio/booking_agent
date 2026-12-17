@@ -11,6 +11,7 @@ import extension from "@/lib/i18n/catalog/extension";
 import legal from "@/lib/i18n/catalog/legal";
 import messages from "@/lib/i18n/catalog/messages";
 import minstay from "@/lib/i18n/catalog/minstay";
+import hostfacts from "@/lib/i18n/catalog/hostfacts";
 import offers from "@/lib/i18n/catalog/offers";
 import registration from "@/lib/i18n/catalog/registration";
 import offline from "@/lib/i18n/catalog/offline";
@@ -49,6 +50,7 @@ const AREAS = {
   profitability,
   offline,
   minstay,
+  hostfacts,
   pub,
   connection,
   settings,

@@ -29,6 +29,7 @@ from app.models.market import PriceSuggestion
 from app.models.property import UnitType
 from app.models.sync import SyncRun
 from app.services import (
+    host_fact_service,
     messages_service,
     min_stay_service,
     profitability_service,
@@ -164,6 +165,28 @@ WRITE_TOOLS.append(
         True,
     )
 )
+
+# Feature 054: memoria del anfitrión para responder a huéspedes.
+WRITE_TOOLS += [
+    ToolSpec(
+        "propose_host_fact",
+        "Propone GUARDAR (o, con fact_id, CORREGIR) un dato fijo en la memoria del anfitrión "
+        "para responder a huéspedes: horarios de check-in/out, parqueadero, mascotas, cómo "
+        "llegar, normas, servicios… Úsalo cuando el anfitrión diga 'recuerda que…', 'apréndete…' "
+        "o te enseñe algo que sirve para futuras respuestas. 'text' es UNA frase clara en "
+        "español. NUNCA claves, códigos de acceso, teléfonos, correos, enlaces ni datos de "
+        "huéspedes. Requiere confirmación.",
+        {"type": "object", "properties": {"text": _STR, "fact_id": _INT}, "required": ["text"]},
+        True,
+    ),
+    ToolSpec(
+        "propose_forget_host_fact",
+        "Propone BORRAR un dato de la memoria del anfitrión (fact_id de la lista MEMORIA del "
+        "sistema). Requiere confirmación.",
+        {"type": "object", "properties": {"fact_id": _INT}, "required": ["fact_id"]},
+        True,
+    ),
+]
 
 WRITE_NAMES = {t.name for t in WRITE_TOOLS}
 READ_NAMES = {t.name for t in READ_TOOLS}
@@ -452,6 +475,26 @@ async def _build(session: AsyncSession, name: str, args: dict) -> Proposal:
     if name == "propose_min_stay":
         return await _min_stay_proposal(session, args)
 
+    if name == "propose_host_fact":
+        text = host_fact_service.clean(args.get("text"))
+        if args.get("fact_id") is not None:
+            fact = await host_fact_service.get(session, args.get("fact_id"))
+            summary = f"Propongo cambiar en tu memoria «{fact.text}» por «{text}». ¿Confirmas?"
+            pinned = {"text": text, "fact_id": fact.id}
+            preview = {"kind": "host_fact", "action": "update", "old": fact.text, "text": text}
+        else:
+            summary = (f"Propongo recordar para responder a tus huéspedes: «{text}». "
+                       "Lo verás en Ajustes → Memoria para responder. ¿Confirmas?")
+            pinned = {"text": text}
+            preview = {"kind": "host_fact", "action": "create", "text": text}
+        return Proposal(name, pinned, preview, None, summary, False)
+
+    if name == "propose_forget_host_fact":
+        fact = await host_fact_service.get(session, args.get("fact_id"))
+        summary = f"Propongo olvidar de tu memoria: «{fact.text}». ¿Confirmas?"
+        preview = {"kind": "host_fact", "action": "delete", "text": fact.text}
+        return Proposal(name, {"fact_id": fact.id}, preview, None, summary, False)
+
     raise ValueError(f"herramienta desconocida: {name}")
 
 
@@ -573,5 +616,17 @@ async def _apply(session: AsyncSession, tool: str, args: dict) -> ApplyOutcome:
         elif not res["verified"]:
             done += " Ojo: el channel manager no lo confirmó del todo al releer; revisa en unos minutos."
         return ApplyOutcome("applied", done, f"min_stay:{unit.id}")
+
+    if tool == "propose_host_fact":
+        if args.get("fact_id") is not None:
+            fact = await host_fact_service.update(session, args["fact_id"], args["text"])
+            return ApplyOutcome("applied", "Listo: actualicé ese dato en tu memoria.", f"host_fact:{fact.id}")
+        fact = await host_fact_service.create(session, args["text"])
+        return ApplyOutcome("applied", "Listo: lo recordaré al sugerir respuestas a tus huéspedes.",
+                            f"host_fact:{fact.id}")
+
+    if tool == "propose_forget_host_fact":
+        await host_fact_service.delete(session, args["fact_id"])
+        return ApplyOutcome("applied", "Listo: borré ese dato de tu memoria.", f"host_fact:{args['fact_id']}")
 
     raise ValueError(f"herramienta desconocida: {tool}")

@@ -1,6 +1,7 @@
 import { getActiveLang } from "@/lib/i18n/core";
 import { trServer } from "@/lib/i18n/server-messages";
 import type {
+  HostFactList,
   MinStayOverview,
   IcalReport,
   ManualListingsInput,
@@ -352,6 +353,13 @@ export const api = {
     req<{ deleted: number }>(
       `/admin/market-bands?city=${encodeURIComponent(city)}&bedrooms=${bedrooms}`, { method: "DELETE" },
     ),
+  // Feature 054: memoria para responder a huéspedes.
+  listHostFacts: () => req<HostFactList>(`/host-facts`),
+  createHostFact: (text: string) =>
+    req<HostFactList>(`/host-facts`, { method: "POST", body: JSON.stringify({ text }) }),
+  updateHostFact: (id: number, text: string) =>
+    req<HostFactList>(`/host-facts/${id}`, { method: "PUT", body: JSON.stringify({ text }) }),
+  deleteHostFact: (id: number) => req<HostFactList>(`/host-facts/${id}`, { method: "DELETE" }),
   // Feature 053: estadía mínima.
   getMinStay: (unitTypeId: number) => req<MinStayOverview>(`/min-stay?unit_type_id=${unitTypeId}`),
   setMinStayDefault: (body: { unit_type_id: number; nights: number }) =>

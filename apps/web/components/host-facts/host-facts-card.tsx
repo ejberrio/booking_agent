@@ -1,0 +1,93 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Card, CardDescription, CardTitle } from "@/components/ui/card";
+import { api } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
+import type { HostFactList } from "@/lib/types";
+
+const AREA = "w-full rounded-xl border border-border bg-card p-2 text-sm";
+
+/** Feature 054: datos fijos que la IA usa al sugerir respuestas a huéspedes. */
+export function HostFactsCard() {
+  const { m } = useI18n();
+  const t = m.hostfacts;
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["host-facts"], queryFn: () => api.listHostFacts() });
+  const [draft, setDraft] = useState("");
+  const [editing, setEditing] = useState<{ id: number; text: string } | null>(null);
+  const done = (msg: string) => (data: HostFactList) => {
+    qc.setQueryData(["host-facts"], data);
+    toast.success(msg);
+  };
+  const onError = (e: Error) => toast.error(e.message);
+  const create = useMutation({
+    mutationFn: () => api.createHostFact(draft.trim()),
+    onSuccess: (d) => { done(t.added)(d); setDraft(""); },
+    onError,
+  });
+  const update = useMutation({
+    mutationFn: (e: { id: number; text: string }) => api.updateHostFact(e.id, e.text.trim()),
+    onSuccess: (d) => { done(t.updated)(d); setEditing(null); },
+    onError,
+  });
+  const remove = useMutation({ mutationFn: (id: number) => api.deleteHostFact(id), onSuccess: done(t.removed), onError });
+
+  const d = q.data;
+  const maxLen = d?.max_len ?? 300;
+  const full = d ? d.facts.length >= d.max : false;
+  return (
+    <Card className="space-y-3">
+      <div>
+        <CardTitle>{t.title}</CardTitle>
+        <CardDescription>{t.hint}</CardDescription>
+      </div>
+      {d && d.facts.length === 0 && <p className="text-xs text-muted-foreground">{t.empty}</p>}
+      <ul className="space-y-2">
+        {d?.facts.map((f) => (
+          <li key={f.id} className="rounded-xl border border-border p-2 text-sm">
+            {editing?.id === f.id ? (
+              <div className="space-y-2">
+                <textarea className={AREA} rows={2} maxLength={maxLen} value={editing.text}
+                  onChange={(e) => setEditing({ id: f.id, text: e.target.value })} aria-label={t.edit} />
+                <div className="flex gap-2">
+                  <Button onClick={() => update.mutate(editing)} disabled={update.isPending || !editing.text.trim()}>
+                    {t.save}
+                  </Button>
+                  <Button variant="secondary" onClick={() => setEditing(null)}>{t.cancel}</Button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-start justify-between gap-2">
+                <span className="whitespace-pre-wrap break-words">{f.text}</span>
+                <div className="flex shrink-0 gap-1">
+                  <Button variant="ghost" className="h-8 px-2 text-xs" onClick={() => setEditing({ id: f.id, text: f.text })}>
+                    {t.edit}
+                  </Button>
+                  <Button variant="ghost" className="h-8 px-2 text-xs text-danger" disabled={remove.isPending}
+                    onClick={() => { if (window.confirm(t.confirmRemove)) remove.mutate(f.id); }}>
+                    {t.remove}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {!full && (
+        <div className="space-y-2">
+          <textarea className={AREA} rows={2} maxLength={maxLen} placeholder={t.placeholder} value={draft}
+            onChange={(e) => setDraft(e.target.value)} aria-label={t.title} />
+          <div className="flex items-center justify-between gap-2">
+            <Button onClick={() => create.mutate()} disabled={create.isPending || !draft.trim()}>{t.add}</Button>
+            {d && <span className="text-xs text-muted-foreground">{t.count(d.facts.length, d.max)}</span>}
+          </div>
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">{t.noSecrets}</p>
+    </Card>
+  );
+}

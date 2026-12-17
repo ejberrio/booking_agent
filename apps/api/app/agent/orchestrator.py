@@ -150,6 +150,13 @@ async def _build_messages(
     system = system_prompt(
         active_channels=await _active_channels(session) or None, language=language
     ) + await _units_context(session)
+    from app.services import host_fact_service
+
+    facts = await host_fact_service.prompt_block(session, with_ids=True)
+    system += (
+        "\n- MEMORIA PARA RESPONDER del anfitrión ([fact_id] dato):\n" + facts
+        if facts else "\n- MEMORIA PARA RESPONDER: vacía."
+    )
     from app.channels.factory import is_manual
 
     if is_manual(session):

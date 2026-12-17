@@ -808,3 +808,7 @@ export type MinStayOverview = {
   manual: boolean;
   max_nights: number;
 };
+
+// Feature 054: memoria para responder a huéspedes.
+export type HostFact = { id: number; text: string; updated_at: string | null };
+export type HostFactList = { facts: HostFact[]; max: number; max_len: number };
