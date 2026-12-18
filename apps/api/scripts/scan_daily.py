@@ -33,6 +33,7 @@ from app.search.tavily import TavilyProvider
 from app.services import (
     auth_service,
     connection_service,
+    custom_event_source_service,
     digest_service,
     event_sources_service,
     event_service,
@@ -281,6 +282,18 @@ async def run_all(today: date | None = None, *, search=None, llm=None, market_fa
                     usage_service.MeteredSearch(search, session, limit=limit) if search else None
                 )
                 m_llm = usage_service.MeteredLLM(llm, session, usage_service.SCAN) if llm else None
+                # Feature 055: páginas de eventos que agregó el anfitrión (semanal por página).
+                try:
+                    rep = await custom_event_source_service.refresh_account(
+                        session, llm=m_llm, today=today
+                    )
+                    await session.commit()
+                    if rep:
+                        print(f"scan_daily: cuenta {account_id} páginas de eventos={rep}")
+                except Exception as exc:  # noqa: BLE001 — no frena el escaneo
+                    await session.rollback()
+                    print(f"scan_daily: cuenta {account_id} páginas de eventos falló "
+                          f"({type(exc).__name__}).")
                 summary = await scan_account(
                     session,
                     search=m_search,

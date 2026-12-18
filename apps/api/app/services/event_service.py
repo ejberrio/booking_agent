@@ -30,7 +30,9 @@ def name_key(name: str) -> str:
     """Nombre comparable entre fuentes: 'Beéle — Borondo Tour' == 'Beele - borondo tour'."""
     import re
 
-    plain = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode().lower()
+    # "I'm" / "I’m" / "i´m" → "im" (feature 055: la misma gira escrita en dos páginas).
+    name = re.sub(r"['’‘´`]", "", name or "")
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
     return " ".join(re.sub(r"[^a-z0-9]+", " ", plain).split())
 
 
