@@ -812,3 +812,9 @@ export type MinStayOverview = {
 // Feature 054: memoria para responder a huéspedes.
 export type HostFact = { id: number; text: string; updated_at: string | null };
 export type HostFactList = { facts: HostFact[]; max: number; max_len: number };
+export type EventSourceStatus = "ok" | "empty" | "blocked" | "error" | "pending";
+export type EventSource = {
+  id: number; url: string; label: string | null; status: EventSourceStatus; count: number;
+  last_read_at: string | null; can_read: boolean;
+};
+export type EventSourceList = { sources: EventSource[]; max: number };

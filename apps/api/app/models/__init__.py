@@ -17,6 +17,7 @@ from app.models.audit import PriceChangeLog, PromotionChangeLog
 from app.models.availability import AvailabilityChangeLog
 from app.models.booking import Booking
 from app.models.calendar import CalendarDay, CalendarNote, MinStayChange, Rate
+from app.models.event_source import EventSource
 from app.models.host_fact import HostFact
 from app.models.finance import FxRate, UnitFinance, UnitUtilityBill
 from app.models.market import (
@@ -71,6 +72,7 @@ __all__ = [
     "UnitType",
     "CalendarDay",
     "MinStayChange",
+    "EventSource",
     "HostFact",
     "CalendarNote",
     "Rate",

@@ -2,6 +2,7 @@ import { getActiveLang } from "@/lib/i18n/core";
 import { trServer } from "@/lib/i18n/server-messages";
 import type {
   HostFactList,
+  EventSourceList,
   MinStayOverview,
   IcalReport,
   ManualListingsInput,
@@ -360,6 +361,11 @@ export const api = {
   updateHostFact: (id: number, text: string) =>
     req<HostFactList>(`/host-facts/${id}`, { method: "PUT", body: JSON.stringify({ text }) }),
   deleteHostFact: (id: number) => req<HostFactList>(`/host-facts/${id}`, { method: "DELETE" }),
+  listEventSources: () => req<EventSourceList>(`/event-sources`),
+  createEventSource: (url: string, label?: string) =>
+    req<EventSourceList>(`/event-sources`, { method: "POST", body: JSON.stringify({ url, label: label || null }) }),
+  readEventSource: (id: number) => req<EventSourceList>(`/event-sources/${id}/read`, { method: "POST" }),
+  deleteEventSource: (id: number) => req<EventSourceList>(`/event-sources/${id}`, { method: "DELETE" }),
   // Feature 053: estadía mínima.
   getMinStay: (unitTypeId: number) => req<MinStayOverview>(`/min-stay?unit_type_id=${unitTypeId}`),
   setMinStayDefault: (body: { unit_type_id: number; nights: number }) =>

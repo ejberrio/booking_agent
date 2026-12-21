@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { MinStayCard } from "@/components/min-stay/min-stay-card";
+import { EventSourcesCard } from "@/components/events/event-sources-card";
 import { HostFactsCard } from "@/components/host-facts/host-facts-card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -845,6 +846,7 @@ export default function SettingsPage() {
 
       <MinStayCard />
       <HostFactsCard />
+      <EventSourcesCard />
       <ChannelOffsetsCard />
 
       <PoisCard />
