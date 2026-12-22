@@ -113,6 +113,8 @@ export interface SuggestionFactor {
     location?: string | null;
     dates?: string | null;
     source_url?: string | null;
+    id?: number; // feature 057
+    start_date?: string;
   };
   // Campos estructurados (feature 021) para componer la frase en el idioma elegido.
   relevance?: "high" | "medium" | "low";
@@ -818,3 +820,10 @@ export type EventSource = {
   last_read_at: string | null; can_read: boolean;
 };
 export type EventSourceList = { sources: EventSource[]; max: number };
+// Feature 057: eventos de la zona y los que la cuenta marcó como equivocados.
+export type AreaEvent = {
+  id: number; name: string; start_date: string; end_date: string; venue: string | null;
+  city: string; relevance: "high" | "medium" | "low"; kind: string; origin: string;
+};
+export type EventFlag = { id: number; name: string; start_date: string; end_date: string; location: string | null };
+export type EventFlagList = { flags: EventFlag[] };

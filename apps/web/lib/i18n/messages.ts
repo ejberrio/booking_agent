@@ -12,6 +12,7 @@ import legal from "@/lib/i18n/catalog/legal";
 import messages from "@/lib/i18n/catalog/messages";
 import minstay from "@/lib/i18n/catalog/minstay";
 import hostfacts from "@/lib/i18n/catalog/hostfacts";
+import eventflags from "@/lib/i18n/catalog/eventflags";
 import eventsources from "@/lib/i18n/catalog/eventsources";
 import offers from "@/lib/i18n/catalog/offers";
 import registration from "@/lib/i18n/catalog/registration";
@@ -53,6 +54,7 @@ const AREAS = {
   minstay,
   hostfacts,
   eventsources,
+  eventflags,
   pub,
   connection,
   settings,

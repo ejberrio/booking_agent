@@ -237,6 +237,8 @@ def _event_signal(ev: Event) -> EventSignal:
         location=ev.location,
         dates=dates,
         source_url=ev.source_url,
+        event_id=ev.id,
+        start_date=ev.start_date.isoformat(),
     )
 
 
@@ -300,6 +302,10 @@ async def generate_suggestions(
             )
         ).scalars()
     )
+    # Feature 057: sin los eventos que la cuenta marcó como equivocados.
+    from app.services import event_flag_service
+
+    events = await event_flag_service.visible(session, events)
     occupied = {
         row[0]
         for row in (
