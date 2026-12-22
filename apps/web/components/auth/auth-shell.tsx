@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
+import { PublicThemeToggle } from "@/components/site/public-theme";
 import { Cord } from "@/components/site/rope";
 import { Input } from "@/components/ui/input";
 import { useI18n } from "@/lib/i18n";
@@ -27,7 +28,10 @@ export function AuthShell({
           <Logo size={32} />
           StayLever
         </Link>
-        <LanguageSwitcher />
+        <div className="flex items-center gap-2 sm:gap-3">
+          <PublicThemeToggle />
+          <LanguageSwitcher />
+        </div>
       </header>
       <main className="pub-auth flex-1 px-4 pb-10">
         <Cord />

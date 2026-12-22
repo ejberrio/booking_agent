@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { cookies, headers } from "next/headers";
 import "./globals.css";
+import { PUBLIC_THEME_SCRIPT } from "@/lib/public-theme";
 import { Providers } from "@/components/providers";
 import { detectLang, LANG_COOKIE } from "@/lib/i18n/core";
 
@@ -142,6 +143,7 @@ export default async function RootLayout({
   return (
     <html lang={lang} suppressHydrationWarning style={fontVars}>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: PUBLIC_THEME_SCRIPT }} />
         {staging && (
           <div className="sticky top-0 z-[60] bg-amber-500 px-3 py-1 text-center text-xs font-semibold text-black">
             {STAGING_TEXT[lang]}

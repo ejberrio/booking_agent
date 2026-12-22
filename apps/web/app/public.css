@@ -69,8 +69,29 @@
   accent-color: var(--primary);
   caret-color: var(--primary);
 }
-/* Las páginas públicas van siempre en blanco, también con el dispositivo en modo oscuro (pedido del host). */
+/* Claro por defecto aunque el dispositivo esté en oscuro; el oscuro se elige con el botón de arriba. */
 html:has(.pub), html:has(.pub) body { background: #ffffff; color-scheme: light; }
+html[data-pub-theme="dark"]:has(.pub), html[data-pub-theme="dark"]:has(.pub) body { background: #0d1d17; color-scheme: dark; }
+html[data-pub-theme="dark"] .pub {
+  color-scheme: dark;
+  --background: #0d1d17;
+  --foreground: #eef6f2;
+  --card: #15291f;
+  --primary: #8fe0bd;
+  --primary-foreground: #0b2119;
+  --primary-subtle: #1d3a2e;
+  --muted: #162b21;
+  --muted-foreground: #b2c8be;
+  --border: #2d483b;
+  --field: #6d8a7d;
+  --success: #8fe0bd;
+  --danger: #ff9d92;
+  --ink: #b9d2c6;
+  --title: #8fe0bd;
+  --hot: #8fe0bd;
+  --hot-ink: #0b2119;
+  --band: #0b5740;
+}
 .pub ::selection { background: var(--warm); color: #10271f; }
 .pub :focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
 .pub [tabindex="-1"]:focus-visible { outline: none; }
@@ -101,6 +122,8 @@ html:has(.pub), html:has(.pub) body { background: #ffffff; color-scheme: light; 
 .pub-btn.line:hover { background: var(--muted); }
 .pub-btn.warm { background: var(--warm); color: #10271f; }
 .pub-btn.warm:hover { background: #ffdf5c; }
+.pub-icon { flex: none; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 6px; }
+.pub-icon:hover { background: var(--muted); }
 .pub header select { height: 40px; padding: 0 8px; border-radius: 6px; font-size: 16px; }
 
 .pub-wrap { padding-inline: var(--gutter); max-width: 1600px; margin-inline: auto; width: 100%; }
@@ -166,7 +189,11 @@ details[open] > summary .pub-plus { transform: rotate(45deg); }
 @media (max-width: 460px) {
   .pub-form { grid-template-columns: 1fr; }
   .pub header { gap: 8px; }
-  .pub header select { width: 104px; font-size: 15px; }
+  /* En el celular el idioma queda como botón: el selector real, invisible, cubre el ícono. */
+  .pub header label { position: relative; width: 40px; height: 40px; justify-content: center; border: 1px solid var(--border); border-radius: 6px; }
+  .pub header label > svg { display: block; width: 18px; height: 18px; color: var(--foreground); }
+  .pub header label select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; }
+  .pub header label:focus-within { outline: 3px solid var(--primary); outline-offset: 2px; }
   .pub header a { padding-inline: 0; }
   .pub header a[href="/login"] { padding-inline: 12px; }
 }

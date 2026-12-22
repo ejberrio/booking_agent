@@ -16,6 +16,8 @@ const es = {
   home: "Ir al inicio",
   logout: "Cerrar sesión",
   toggleTheme: "Cambiar tema",
+  lightMode: "Modo claro",
+  darkMode: "Modo oscuro",
   login: {
     subtitle: "Ingresa la contraseña del host para continuar.",
     password: "Contraseña",
@@ -45,6 +47,8 @@ const en: Shape = {
   home: "Go to home",
   logout: "Sign out",
   toggleTheme: "Toggle theme",
+  lightMode: "Light mode",
+  darkMode: "Dark mode",
   login: {
     subtitle: "Enter the host password to continue.",
     password: "Password",
@@ -72,6 +76,8 @@ const pt: Shape = {
   home: "Ir para o início",
   logout: "Sair",
   toggleTheme: "Alternar tema",
+  lightMode: "Modo claro",
+  darkMode: "Modo escuro",
   login: {
     subtitle: "Digite a senha do anfitrião para continuar.",
     password: "Senha",

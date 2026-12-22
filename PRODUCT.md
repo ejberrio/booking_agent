@@ -25,7 +25,7 @@ La web también se abre dentro de la app de Android (Capacitor).
 
 ## Capabilities and Constraints
 - Español (referencia), inglés y portugués, siempre con las mismas claves.
-- Tema claro y oscuro en el panel; páginas públicas siempre claras.
+- Tema claro y oscuro en el panel; páginas públicas claras por defecto, con botón para pasar a oscuro.
 - Beta gratis con cupo; solo municipios de Colombia.
 - Registro con correo o Google; casilla obligatoria de Términos y Privacidad (Ley 1581).
 - El rediseño no puede quitar funciones ni cambiar textos con datos del producto.

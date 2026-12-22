@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/brand/logo";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
+import { PublicThemeToggle } from "@/components/site/public-theme";
 import { useI18n } from "@/lib/i18n";
 
 /** Marco de las páginas públicas (presentación y privacidad). */
@@ -42,7 +43,8 @@ export function SiteShell({
           <Logo size={32} />
           StayLever
         </Link>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <PublicThemeToggle />
           <LanguageSwitcher />
           <Link href="/login" className="rounded-md border-[1.5px] border-foreground px-4 py-1.5 text-base font-semibold hover:bg-muted">
             {t.nav.login}
