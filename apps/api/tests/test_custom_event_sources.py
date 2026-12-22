@@ -179,6 +179,12 @@ async def test_limite_duplicados_y_espera_para_releer(session):
     assert not svc.can_read_now(first) and not svc.is_due(first)
     first.last_read_at = _now() - timedelta(days=8)
     assert svc.is_due(first)
+    # 055b: una lectura buena espera una semana; una fallida se reintenta al día siguiente.
+    first.last_read_at = _now() - timedelta(days=1)
+    first.last_status = "ok"
+    assert not svc.is_due(first)
+    first.last_status = "error"
+    assert svc.is_due(first)
 
 
 async def test_refresh_account_solo_las_pendientes(session):
@@ -186,11 +192,11 @@ async def test_refresh_account_solo_las_pendientes(session):
     a = await svc.create(session, "https://www.daviarena.com/")
     b = await svc.create(session, "https://agenda.example.com/")
     from app.models.mixins import _now
-    b.last_read_at = _now() - timedelta(days=1)
+    b.last_read_at, b.last_status = _now() - timedelta(days=1), "ok"
     rep = await svc.refresh_account(
         session, llm=FakeLLM(ITEMS), today=TODAY,
         transport=transport({"https://www.daviarena.com/": (200, PAGE, {})}), resolver=public)
-    assert rep == {"ok": 1} and a.last_status == "ok" and b.last_status == "pending"
+    assert rep == {"ok": 1} and a.last_status == "ok" and b.last_status == "ok"
 
 
 async def test_aislamiento_por_cuenta(session, other_session):
@@ -199,3 +205,27 @@ async def test_aislamiento_por_cuenta(session, other_session):
     assert await svc.list_sources(other_session) == []
     with pytest.raises(LookupError):
         await svc.get(other_session, s.id)
+
+
+class BrokenLLM:
+    calls = 0
+
+    async def chat(self, *, messages, tools, model):
+        self.calls += 1
+        raise RuntimeError("sin saldo")
+
+
+async def test_si_la_ia_falla_queda_error_y_se_reintenta(session):
+    """055b: un fallo de la IA no rompe el alta; la página queda guardada con estado de error."""
+    await _prop(session)
+    src = await svc.create(session, "https://www.daviarena.com/", "DAVIarena")
+    f = svc.SafeFetcher(transport({"https://www.daviarena.com/": (200, PAGE, {})}), public)
+    broken = BrokenLLM()
+    await svc.read_source(session, src, llm=broken, fetcher=f, today=TODAY)
+    assert (src.last_status, src.last_count, src.content_hash, broken.calls) == ("error", 0, None, 1)
+    assert src.last_read_at is not None
+    # Con la IA de vuelta, la misma página sí se lee (el hash no quedó guardado).
+    llm = FakeLLM(ITEMS)
+    await svc.read_source(session, src, llm=llm, fetcher=f, today=TODAY)
+    assert (src.last_status, src.last_count, llm.calls) == ("ok", 2, 1)
+    await f.aclose()

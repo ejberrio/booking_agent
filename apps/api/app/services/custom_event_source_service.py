@@ -21,6 +21,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import ipaddress
+import logging
 import re
 import socket
 from dataclasses import dataclass
@@ -39,6 +40,8 @@ from app.models.event_source import EventSource
 from app.models.mixins import _now
 from app.services import event_service
 from app.services import event_sources_service as structured
+
+logger = logging.getLogger(__name__)
 
 MAX_SOURCES = 10
 MAX_BYTES = 2_000_000
@@ -249,7 +252,11 @@ def can_read_now(src: EventSource) -> bool:
 
 def is_due(src: EventSource) -> bool:
     last = src.last_read_at
-    return last is None or event_service._aware(last) <= _now() - timedelta(days=REFRESH_DAYS)
+    if last is None:
+        return True
+    # Si la última lectura falló (IA caída, sitio caído), se reintenta al día siguiente.
+    days = 1 if src.last_status in ("error", "pending") else REFRESH_DAYS
+    return event_service._aware(last) <= _now() - timedelta(days=days) + timedelta(hours=1)
 
 
 # --------- leer y guardar ---------
@@ -308,10 +315,16 @@ async def read_source(session: AsyncSession, src: EventSource, *, llm, fetcher: 
             src.last_status = "empty" if llm is not None else "pending"
             await session.flush()
             return src
-        cands = await extract_events(
-            llm, [SearchResult(title=src.label or urlparse(src.url).hostname or "", content=text,
-                               url=src.url)], city_name, today,
-        )
+        try:
+            cands = await extract_events(
+                llm, [SearchResult(title=src.label or urlparse(src.url).hostname or "", content=text,
+                                   url=src.url)], city_name, today,
+            )
+        except Exception as exc:  # IA sin saldo, caída o límite: se reintenta en la próxima lectura
+            logger.warning("página de eventos %s: la IA falló (%s)", src.id, type(exc).__name__)
+            src.last_status = "error"
+            await session.flush()
+            return src
         found = [
             (structured.StructuredEvent(name=c.name, start=c.start_date, end=c.end_date,
                                         url=src.url, venue=c.location, kind=c.kind), c.relevance)
