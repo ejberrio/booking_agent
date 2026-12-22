@@ -49,6 +49,7 @@ def _event_dict(e: Event) -> dict:
     origin = ("festivo" if e.kind is EventKind.holiday
               else "boletera" if e.source_url else "búsqueda")
     return {
+        "id": e.id,
         "name": e.name,
         "start_date": e.start_date.isoformat(),
         "end_date": (e.end_date or e.start_date).isoformat(),
@@ -76,7 +77,9 @@ async def list_events(session: AsyncSession, date_from: date, date_to: date) -> 
             .order_by(Event.start_date)
         )
     ).scalars().all()
-    rows = event_service.unique_events(rows)[:MAX_LIST]
+    from app.services import event_flag_service
+
+    rows = event_service.unique_events(await event_flag_service.visible(session, rows))[:MAX_LIST]
     reported = {
         (r.event_id) for r in (await session.execute(
             select(EventReport).where(EventReport.status == VERIFIED))).scalars()
@@ -149,6 +152,11 @@ async def report(
     venue = (" ".join((venue or "").split()) or None)
     venue = venue[:200] if venue else None
     city, keys = await _area(session)
+    # Feature 057: si lo había marcado como equivocado y ahora lo reporta, vuelve a contar.
+    from app.services import event_flag_service
+
+    if await event_flag_service.clear_matching(session, name, start_date):
+        await _regenerate(session, start_date, end_date or start_date, today)
 
     existing = await event_service._similar(session, keys, start_date, name)
     if existing is not None:

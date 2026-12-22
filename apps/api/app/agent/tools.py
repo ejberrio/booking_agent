@@ -137,6 +137,19 @@ READ_TOOLS = [
         False,
     ),
     ToolSpec(
+        "flag_event",
+        "El host dice que un evento de get_events está MAL (no existe, es en otra ciudad o "
+        "en otra fecha): lo oculta SOLO para su cuenta y recalcula sus sugerencias de esa "
+        "fecha (no revierte precios ya aplicados). Usa el id que devolvió get_events. Se "
+        "deshace en Configuración → Eventos ocultos.",
+        {
+            "type": "object",
+            "properties": {"event_id": {"type": "integer"}},
+            "required": ["event_id"],
+        },
+        False,
+    ),
+    ToolSpec(
         "sync_calendar",
         "Sincroniza AHORA con el Channel Manager: importa reservas nuevas, cancelaciones, "
         "cambios de fechas, precios y disponibilidad. Úsala cuando el host diga que algo "
@@ -506,6 +519,19 @@ async def _exec_read(session: AsyncSession, name: str, args: dict) -> Any:
         return await event_report_service.list_events(
             session, date.fromisoformat(args["date_from"]), date.fromisoformat(args["date_to"])
         )
+
+    if name == "flag_event":
+        from app.services import event_flag_service
+
+        try:
+            f = await event_flag_service.flag(session, event_id=int(args["event_id"]))
+        except LookupError:
+            return {"error": "Ese evento ya no existe."}
+        except (event_flag_service.FlagError, ValueError, KeyError) as exc:
+            return {"error": str(exc)}
+        await session.commit()
+        return {"status": "hidden", "name": f.name, "start_date": f.start_date.isoformat(),
+                "message": "Listo: ya no cuenta para tus sugerencias ni tu resumen."}
 
     if name == "report_event":
         from app.services import event_report_service

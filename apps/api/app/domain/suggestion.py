@@ -41,6 +41,9 @@ class EventSignal:
     location: str | None = None
     dates: str | None = None
     source_url: str | None = None
+    # Feature 057: para el botón "Evento equivocado" de Sugerencias.
+    event_id: int | None = None
+    start_date: str | None = None
 
 
 @dataclass(frozen=True)
@@ -121,6 +124,8 @@ def suggest_price_v2(
                     "location": event.location,
                     "dates": event.dates,
                     "source_url": event.source_url,
+                    **({"id": event.event_id} if event.event_id else {}),
+                    **({"start_date": event.start_date} if event.start_date else {}),
                 },
             )
         )

@@ -1,5 +1,8 @@
 "use client";
 
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { Messages } from "@/lib/i18n/messages";
@@ -29,6 +32,39 @@ function factorText(f: SuggestionFactor, r: Messages["rationale"]): string {
       f.market_occ != null ? Math.round(Number(f.market_occ)) : null);
   }
   return f.label;
+}
+
+/** Feature 057: "Evento equivocado" junto al evento que justifica la sugerencia. */
+function WrongEvent({ event }: { event: NonNullable<SuggestionFactor["event"]> }) {
+  const { m } = useI18n();
+  const t = m.eventflags;
+  const qc = useQueryClient();
+  const start = event.start_date ?? event.dates?.slice(0, 10);
+  const flag = useMutation({
+    mutationFn: () =>
+      api.flagEvent(event.id ? { event_id: event.id } : { name: event.name, start_date: start }),
+    onSuccess: (data) => {
+      qc.setQueryData(["event-flags"], data);
+      qc.invalidateQueries({ queryKey: ["suggestions"] });
+      qc.invalidateQueries({ queryKey: ["area-events"] });
+      toast.success(t.flagged);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  if (!event.id && !start) return null;
+  return (
+    <>
+      {" "}
+      <button
+        type="button"
+        className="text-muted-foreground underline hover:text-danger disabled:opacity-50"
+        disabled={flag.isPending}
+        onClick={() => { if (window.confirm(t.confirm(event.name))) flag.mutate(); }}
+      >
+        {t.wrongShort}
+      </button>
+    </>
+  );
 }
 
 /** Racional explicable (feature 018): factores con %, evento con lugar y fuente.
@@ -76,6 +112,7 @@ export function Rationale({ rationale }: { rationale: Suggestion["rationale"] })
               {f.event?.dates && (
                 <span className="text-muted-foreground"> · {f.event.dates}</span>
               )}
+              {f.kind === "event" && f.event && <WrongEvent event={f.event} />}
             </span>
           </div>
         );

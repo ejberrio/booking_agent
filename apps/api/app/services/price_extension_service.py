@@ -165,11 +165,13 @@ async def _event_days(session: AsyncSession, unit: UnitType) -> set[date]:
 
     keys = municipalities.area_keys(prop.city if prop else None)
     out: set[date] = set()
-    for ev in (
+    from app.services import event_flag_service
+
+    for ev in await event_flag_service.visible(session, (
         await session.execute(
             select(Event).where(Event.relevance == Relevance.high, Event.city.in_(keys))
         )
-    ).scalars():
+    ).scalars()):
         out.update(_days(ev.start_date, ev.end_date or ev.start_date))
     return out
 
