@@ -150,3 +150,22 @@ async def test_probar_beds24_token_rechazado_mensaje_claro(session, monkeypatch)
     monkeypatch.setattr(sync_routes, "get_adapter", lambda *_a, **_k: Rejected())
     r = await secrets_routes._test_beds24(session)
     assert r["ok"] is False and "Canjear" in r["detail"]
+
+
+async def test_probar_openai_usa_max_completion_tokens(monkeypatch):
+    """056: gpt-6-luna rechaza `max_tokens`; la prueba de la clave no debe enviarlo."""
+    import litellm
+
+    seen: dict = {}
+
+    async def fake_completion(**kwargs):
+        seen.update(kwargs)
+        if "max_tokens" in kwargs:
+            raise litellm.BadRequestError("max_tokens no soportado", model="x", llm_provider="openai")
+        return object()
+
+    monkeypatch.setattr(litellm, "acompletion", fake_completion)
+    monkeypatch.setattr(secrets_routes, "get_secret", lambda name: "sk-test")
+    out = await secrets_routes._test_llm("openai_api_key")
+    assert out["ok"] is True
+    assert seen["max_completion_tokens"] == 16 and "max_tokens" not in seen
