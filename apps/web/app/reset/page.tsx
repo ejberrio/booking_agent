@@ -3,9 +3,8 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { AuthShell, FormNote, postJson } from "@/components/auth/auth-shell";
+import { AuthShell, Field, FormNote, postJson } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useI18n } from "@/lib/i18n";
 
 function ResetForm() {
@@ -40,21 +39,21 @@ function ResetForm() {
       {state === "done" ? (
         <FormNote kind="ok">{t.reset.done}</FormNote>
       ) : (
-        <form onSubmit={onSubmit} className="space-y-3">
-          <Input
+        <form onSubmit={onSubmit} className="space-y-4">
+          <Field
             type="password"
             autoComplete="new-password"
-            placeholder={t.newPassword}
+            label={t.newPassword}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             minLength={10}
             autoFocus
             required
           />
-          <Input
+          <Field
             type="password"
             autoComplete="new-password"
-            placeholder={t.confirmPassword}
+            label={t.confirmPassword}
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
             minLength={10}

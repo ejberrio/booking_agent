@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./public.css";
 
 /* Tema por CLASE (next-themes pone .dark / .light en <html>): así el botón de tema
    manda sobre el modo del sistema. Antes los colores seguían solo a

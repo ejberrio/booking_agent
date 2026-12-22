@@ -4,12 +4,11 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { AcceptTerms } from "@/components/auth/accept-terms";
-import { AuthShell, FormNote, postJson } from "@/components/auth/auth-shell";
+import { AuthShell, Field, FormNote, postJson } from "@/components/auth/auth-shell";
 import { GoogleButton, useGoogleError } from "@/components/auth/google-button";
 import { REPORT_KEY } from "@/components/site/free-report";
 import { WaitlistForm } from "@/components/site/waitlist-form";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useI18n } from "@/lib/i18n";
 
 // Registro (feature 026, entrega 3): con código de invitación (`?code=` lo rellena) o abierto con
@@ -98,7 +97,7 @@ function RegisterForm() {
       {sent ? (
         <FormNote kind="ok">{t.register.sent}</FormNote>
       ) : full && !form.invite_code ? (
-        <div className="space-y-3">
+        <div className="space-y-4">
           <WaitlistForm />
           <button type="button" className="text-xs text-muted-foreground underline"
             onClick={() => setFull(false)}>
@@ -106,22 +105,22 @@ function RegisterForm() {
           </button>
         </div>
       ) : (
-        <form onSubmit={onSubmit} className="space-y-3">
+        <form onSubmit={onSubmit} className="space-y-4">
           {(!open || form.invite_code) && (
-            <Input
-              placeholder={t.register.code}
+            <Field
+              label={t.register.code}
               value={form.invite_code}
               onChange={set("invite_code")}
               autoCapitalize="characters"
               required
             />
           )}
-          <Input placeholder={t.name} value={form.name} onChange={set("name")} required />
-          <Input type="email" autoComplete="email" placeholder={t.email} value={form.email}
+          <Field label={t.name} value={form.name} onChange={set("name")} required />
+          <Field type="email" autoComplete="email" label={t.email} value={form.email}
             onChange={set("email")} required />
-          <Input type="password" autoComplete="new-password" placeholder={t.newPassword}
+          <Field type="password" autoComplete="new-password" label={t.newPassword}
             value={form.password} onChange={set("password")} minLength={10} required />
-          <Input type="password" autoComplete="new-password" placeholder={t.confirmPassword}
+          <Field type="password" autoComplete="new-password" label={t.confirmPassword}
             value={confirm} onChange={(e) => setConfirm(e.target.value)} minLength={10} required />
           <p className="text-xs text-muted-foreground">{t.passwordHint}</p>
           {error && <FormNote kind="error">{error}</FormNote>}
