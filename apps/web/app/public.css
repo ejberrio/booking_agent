@@ -129,7 +129,7 @@ details[open] > summary .pub-plus { transform: rotate(45deg); }
 
 /* La cuerda: carteles colgados de un arco (la altura de cada uno sale de la misma curva) */
 .rope { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: var(--field) transparent; padding-top: 22px; }
-.rope-in { position: relative; min-width: calc(var(--n) * var(--min, 214px)); }
+.rope-in { position: relative; min-width: calc(var(--n) * var(--min, 186px)); }
 .rope ul { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 18px; padding: 0 28px 30px; }
 .rope-in > svg { position: absolute; inset: 0 0 auto; width: 100%; height: 60px; overflow: visible; color: var(--ink); }
 .ticket {
@@ -170,6 +170,7 @@ details[open] > summary .pub-plus { transform: rotate(45deg); }
 .pub .text-sm { font-size: 16px; }
 
 @media (max-width: 860px) {
+  .rope-in { min-width: calc(var(--n) * var(--min, 214px)); }
   .pub-hero, .pub-two { grid-template-columns: 1fr; gap: 28px; }
   .pub-two { gap: 40px; }
   .pub header label > svg { display: none; }
