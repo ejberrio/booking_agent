@@ -142,12 +142,15 @@ async def _test_llm(name: str) -> dict:
 
     openai = name != "anthropic_api_key"
     model = f"openai/{settings.llm_model}" if openai else "anthropic/claude-haiku-4-5-20251001"
+    # Los modelos nuevos de OpenAI (gpt-5.x / gpt-6) rechazan `max_tokens`: exigen
+    # `max_completion_tokens`, que también aceptan los clásicos (gpt-4o).
+    limit = {"max_completion_tokens": 16} if openai else {"max_tokens": 16}
     try:
         await litellm.acompletion(
             model=model,
             messages=[{"role": "user", "content": "ping"}],
-            max_tokens=16,
             api_key=api_key,
+            **limit,
             **(reasoning_kwargs() if openai else {}),
         )
         return {"ok": True, "detail": _OK}
