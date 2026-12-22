@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/brand/logo";
@@ -11,12 +12,15 @@ export function SiteShell({
   children,
   contact,
   back = false,
+  wide = false,
 }: {
   children: React.ReactNode;
   /** Correo del pie (por defecto, el contacto general). */
   contact?: string;
   /** Muestra "← Volver" (páginas legales abiertas desde otra pantalla). */
   back?: boolean;
+  /** Secciones a todo el ancho (la portada maneja sus propios márgenes). */
+  wide?: boolean;
 }) {
   const { m } = useI18n();
   const t = m.site;
@@ -32,36 +36,35 @@ export function SiteShell({
     else router.push("/welcome");
   }
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-4 py-4">
-        <Link href="/welcome" className="flex items-center gap-2 font-semibold">
-          <Logo size={28} />
+    <div className="pub flex min-h-screen flex-col">
+      <header className="pub-wrap flex items-center justify-between gap-3 py-5">
+        <Link href="/welcome" className="flex items-center gap-2.5 text-lg font-bold">
+          <Logo size={32} />
           StayLever
         </Link>
-        <div className="flex items-center gap-3 text-sm">
+        <div className="flex items-center gap-3">
           <LanguageSwitcher />
-          <Link href="/login" className="rounded-md bg-primary px-3 py-1.5 text-primary-foreground">
+          <Link href="/login" className="rounded-md border-[1.5px] border-foreground px-4 py-1.5 text-base font-semibold hover:bg-muted">
             {t.nav.login}
           </Link>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-12">
+      <main className={wide ? "flex-1" : "mx-auto w-full max-w-3xl flex-1 px-5 pb-16"}>
         {back && (
           <button type="button" onClick={goBack}
-            className="mt-2 text-sm text-muted-foreground hover:text-foreground">
-            ← {t.nav.back}
+            className="mt-2 inline-flex items-center gap-1.5 text-base text-muted-foreground hover:text-foreground">
+            <ArrowLeft size={18} aria-hidden="true" /> {t.nav.back}
           </button>
         )}
         {children}
       </main>
-      <footer className="border-t border-border py-4 text-center text-xs text-muted-foreground">
-        <Link href="/welcome" className="hover:underline">{t.nav.home}</Link>
-        {" · "}
-        <Link href="/terms" className="hover:underline">{t.nav.terms}</Link>
-        {" · "}
-        <Link href="/privacy" className="hover:underline">{t.nav.privacy}</Link>
-        {" · "}
-        <a href={`mailto:${email}`} className="hover:underline">{email}</a>
+      <footer className="border-t border-border">
+        <div className="pub-wrap flex flex-wrap gap-x-7 gap-y-2 py-6 text-sm text-muted-foreground">
+          <Link href="/welcome" className="hover:underline">{t.nav.home}</Link>
+          <Link href="/terms" className="hover:underline">{t.nav.terms}</Link>
+          <Link href="/privacy" className="hover:underline">{t.nav.privacy}</Link>
+          <a href={`mailto:${email}`} className="hover:underline sm:ml-auto">{email}</a>
+        </div>
       </footer>
     </div>
   );

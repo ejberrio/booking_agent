@@ -3,9 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AcceptTerms } from "@/components/auth/accept-terms";
-import { AuthShell, FormNote, postJson } from "@/components/auth/auth-shell";
+import { AuthShell, Field, FormNote, postJson } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useI18n } from "@/lib/i18n";
 
 // Reclamar la cuenta del host original (feature 026): contraseña de siempre + usuario nuevo.
@@ -55,38 +54,38 @@ export default function ClaimPage() {
 
   return (
     <AuthShell title={t.claim.title} description={t.claim.intro}>
-      <form onSubmit={onSubmit} className="space-y-3">
-        <Input
+      <form onSubmit={onSubmit} className="space-y-4">
+        <Field
           type="password"
           autoComplete="current-password"
-          placeholder={t.claim.appPassword}
+          label={t.claim.appPassword}
           value={form.app_password}
           onChange={set("app_password")}
           autoFocus
           required
         />
-        <Input placeholder={t.name} value={form.name} onChange={set("name")} required />
-        <Input
+        <Field label={t.name} value={form.name} onChange={set("name")} required />
+        <Field
           type="email"
           autoComplete="email"
-          placeholder={t.email}
+          label={t.email}
           value={form.email}
           onChange={set("email")}
           required
         />
-        <Input
+        <Field
           type="password"
           autoComplete="new-password"
-          placeholder={t.newPassword}
+          label={t.newPassword}
           value={form.password}
           onChange={set("password")}
           minLength={10}
           required
         />
-        <Input
+        <Field
           type="password"
           autoComplete="new-password"
-          placeholder={t.confirmPassword}
+          label={t.confirmPassword}
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
           minLength={10}

@@ -1,10 +1,12 @@
 "use client";
 
+import { Check, Plus } from "lucide-react";
 import Link from "next/link";
-import { useEffect } from "react";
-import { FreeReport } from "@/components/site/free-report";
+import { useEffect, useRef, useState } from "react";
+import { ReportHero } from "@/components/site/report-hero";
+import { Price, sway } from "@/components/site/rope";
 import { SiteShell } from "@/components/site/site-shell";
-import { Card } from "@/components/ui/card";
+import { formatCOP } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 
 // Página pública de StayLever (feature 030): portada para quien llega sin sesión, con el
@@ -22,34 +24,46 @@ function useVisit() {
   }, []);
 }
 
-function SuggestionMock() {
-  const { m } = useI18n();
+/** Sugerencia de muestra que se puede aprobar o descartar (no guarda nada). */
+function DecisionSample() {
+  const { m, lang } = useI18n();
   const t = m.pub.mock;
+  const r = m.pub.rope;
+  const [choice, setChoice] = useState<"approved" | "dismissed" | null>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const choose = (c: typeof choice) => {
+    setChoice(c);
+    sway(card.current);
+  };
   return (
-    <div className="space-y-3" aria-hidden="true">
-      <Card className="space-y-2 text-left shadow-sm">
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <span>{t.night}</span>
-          <span className="rounded bg-danger-subtle px-1.5 py-0.5 text-danger">+30%</span>
+    <figure>
+      <div ref={card} className={`ticket big ${choice === "dismissed" ? "" : "hot"}`}>
+        <p className="day">{t.night} <s className="ml-2">{formatCOP(250000, lang)}</s></p>
+        <Price value={choice === "dismissed" ? 250000 : 325000} />
+        <p className="why">{t.event}</p>
+        <p className="mt-1 text-base">{t.reason}</p>
+        <div className="mt-5 flex min-h-[50px] flex-wrap items-center gap-3" aria-live="polite">
+          {choice ? (
+            <>
+              <span className="font-bold">{r[choice]}</span>
+              <button type="button" className="text-base underline" onClick={() => choose(null)}>{r.undo}</button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="pub-btn warm" onClick={() => choose("approved")}>{t.approve}</button>
+              <button type="button" className="px-3 py-2 text-base font-semibold underline" onClick={() => choose("dismissed")}>
+                {t.dismiss}
+              </button>
+            </>
+          )}
         </div>
-        <p className="text-sm font-medium">{t.event}</p>
-        <p className="text-2xl font-semibold">
-          <span className="mr-2 text-base font-normal text-muted-foreground line-through">$250.000</span>
-          $325.000
-        </p>
-        <p className="text-xs text-muted-foreground">{t.reason}</p>
-        <div className="flex gap-2 pt-1">
-          <span className="rounded-md bg-primary px-3 py-1 text-xs text-primary-foreground">{t.approve}</span>
-          <span className="rounded-md border border-border px-3 py-1 text-xs">{t.dismiss}</span>
-        </div>
-      </Card>
-      <div className="space-y-2 text-sm">
-        <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-3 py-2 text-primary-foreground">
-          {t.chat}
-        </p>
-        <p className="w-fit max-w-[85%] rounded-2xl rounded-bl-sm bg-muted px-3 py-2">{t.chatReply}</p>
       </div>
-    </div>
+      <figcaption className="sr-only">{t.title}</figcaption>
+      <div className="mx-auto mt-8 max-w-[400px] space-y-2 text-base">
+        <p className="ml-auto w-fit max-w-[88%] rounded-lg bg-primary-subtle px-4 py-2.5">{t.chat}</p>
+        <p className="w-fit max-w-[88%] rounded-lg bg-muted px-4 py-2.5">{t.chatReply}</p>
+      </div>
+    </figure>
   );
 }
 
@@ -58,84 +72,64 @@ export default function WelcomePage() {
   const t = m.pub;
   useVisit();
   return (
-    <SiteShell>
-      <section className="grid items-center gap-8 py-8 md:grid-cols-[1.2fr_1fr]">
-        <div className="space-y-4">
-          <span className="inline-block rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
-            {t.hero.badge}
-          </span>
-          <h1 className="text-3xl font-semibold leading-tight sm:text-4xl">{t.hero.title}</h1>
-          <p className="text-muted-foreground">{t.hero.lead}</p>
-          <div className="flex flex-wrap gap-2">
-            <a href="#informe" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
-              {t.hero.ctaReport}
-            </a>
-            <Link href="/register" className="rounded-md border border-border px-4 py-2 text-sm hover:bg-muted">
-              {t.hero.ctaJoin}
-            </Link>
-          </div>
-          <p className="text-xs text-muted-foreground">{t.hero.note}</p>
+    <SiteShell wide>
+      <ReportHero />
+
+      <section className="pub-wrap pub-sec pub-two">
+        <div>
+          <h2>{t.how.title}</h2>
+          <ol className="mt-8">
+            {t.how.steps.map((s, i) => (
+              <li key={s.title} className="grid grid-cols-[2.6rem_1fr] border-t border-border py-6">
+                <span className="font-display text-3xl leading-none text-primary" aria-hidden="true">{i + 1}</span>
+                <div>
+                  <h3 className="text-xl font-bold leading-tight">{s.title}</h3>
+                  <p className="mt-2 max-w-[56ch] text-muted-foreground">{s.text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
         </div>
-        <SuggestionMock />
+        <DecisionSample />
       </section>
 
-      <section className="space-y-3 py-6">
-        <h2 className="text-xl font-semibold">{t.who.title}</h2>
-        <ul className="space-y-2">
-          {t.who.items.map((item) => (
-            <li key={item} className="flex gap-2 text-sm">
-              <span className="text-primary">✓</span>
-              <span>{item}</span>
-            </li>
-          ))}
-        </ul>
+      <section className="bg-muted">
+        <div className="pub-wrap pub-sec">
+          <h2>{t.who.title}</h2>
+          <ul className="mt-8 max-w-[52rem] space-y-6 text-xl font-medium leading-snug">
+            {t.who.items.map((item) => (
+              <li key={item} className="flex gap-4">
+                <Check size={26} strokeWidth={2.5} className="mt-px shrink-0 text-primary" aria-hidden="true" />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </section>
 
-      <section className="space-y-3 py-6">
-        <h2 className="text-xl font-semibold">{t.how.title}</h2>
-        <ol className="grid gap-3 sm:grid-cols-3">
-          {t.how.steps.map((s, i) => (
-            <li key={s.title}>
-              <Card className="h-full space-y-1">
-                <span className="text-xs font-semibold text-primary">{i + 1}</span>
-                <h3 className="font-medium">{s.title}</h3>
-                <p className="text-sm text-muted-foreground">{s.text}</p>
-              </Card>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section id="informe" className="scroll-mt-4 space-y-3 py-6">
-        <h2 className="text-xl font-semibold">{t.report.title}</h2>
-        <p className="text-sm text-muted-foreground">{t.report.lead}</p>
-        <FreeReport />
-      </section>
-
-      <section className="space-y-3 py-6">
-        <h2 className="text-xl font-semibold">{t.faq.title}</h2>
-        <div className="divide-y divide-border rounded-xl border border-border">
+      <section className="pub-wrap pub-sec grid gap-8 lg:grid-cols-[1fr_1.7fr] lg:gap-16">
+        <h2>{t.faq.title}</h2>
+        <div className="border-b border-border">
           {t.faq.items.map((f) => (
-            <details key={f.q} className="group px-4 py-3">
-              <summary className="cursor-pointer list-none font-medium">
-                <span className="mr-2 inline-block transition-transform group-open:rotate-90">›</span>
+            <details key={f.q} className="border-t border-border">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-lg font-semibold">
                 {f.q}
+                <Plus size={22} className="pub-plus text-primary" aria-hidden="true" />
               </summary>
-              <p className="mt-2 text-sm text-muted-foreground">{f.a}</p>
+              <p className="max-w-[65ch] pb-6 text-muted-foreground">{f.a}</p>
             </details>
           ))}
         </div>
       </section>
 
-      <section className="space-y-3 py-8 text-center">
-        <h2 className="text-xl font-semibold">{t.footerCta}</h2>
-        <div className="flex flex-wrap justify-center gap-2">
-          <a href="#informe" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
-            {t.hero.ctaReport}
-          </a>
-          <Link href="/register" className="rounded-md border border-border px-4 py-2 text-sm hover:bg-muted">
-            {t.hero.ctaJoin}
-          </Link>
+      <section className="pub-band">
+        <div className="pub-wrap pub-sec">
+          <h2 className="max-w-[14em]">{t.footerCta}</h2>
+          <p className="mt-5 max-w-[60ch]">{t.report.lead}</p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <a href="#informe" className="pub-btn warm">{t.hero.ctaReport}</a>
+            <Link href="/register" className="pub-btn line">{t.hero.ctaJoin}</Link>
+          </div>
         </div>
       </section>
     </SiteShell>

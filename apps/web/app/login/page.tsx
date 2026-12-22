@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { AuthShell, FormNote, postJson } from "@/components/auth/auth-shell";
+import { AuthShell, Field, FormNote, postJson } from "@/components/auth/auth-shell";
 import { GoogleButton, useGoogleError } from "@/components/auth/google-button";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useI18n } from "@/lib/i18n";
 
 function LoginForm() {
@@ -75,20 +74,20 @@ function LoginForm() {
       }
     >
       {googleError && !error && <FormNote kind="error">{googleError}</FormNote>}
-      <form onSubmit={onSubmit} className="space-y-3">
-        <Input
+      <form onSubmit={onSubmit} className="space-y-4">
+        <Field
           type="email"
           autoComplete="email"
-          placeholder={t.email}
+          label={t.email}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           autoFocus
           required
         />
-        <Input
+        <Field
           type="password"
           autoComplete="current-password"
-          placeholder={t.password}
+          label={t.password}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required

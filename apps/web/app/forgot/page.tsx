@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { AuthShell, FormNote, postJson } from "@/components/auth/auth-shell";
+import { AuthShell, Field, FormNote, postJson } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useI18n } from "@/lib/i18n";
 
 export default function ForgotPage() {
@@ -31,11 +30,11 @@ export default function ForgotPage() {
       {sent ? (
         <FormNote kind="ok">{t.forgot.sent}</FormNote>
       ) : (
-        <form onSubmit={onSubmit} className="space-y-3">
-          <Input
+        <form onSubmit={onSubmit} className="space-y-4">
+          <Field
             type="email"
             autoComplete="email"
-            placeholder={t.email}
+            label={t.email}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             autoFocus
