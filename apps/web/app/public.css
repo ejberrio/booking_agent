@@ -43,6 +43,10 @@
   --field: #7d9389;
   --success: #0b6b4f;
   --danger: #b42318;
+  --accent: #c2603a;
+  --accent-subtle: #fbe6da;
+  --success-subtle: #ddf2e6;
+  --danger-subtle: #fde2e0;
   --ink: #10271f;
   --title: #0b6b4f;
   --hot: #0b6b4f;
@@ -61,28 +65,12 @@
   font-family: var(--font-body), system-ui, sans-serif;
   font-size: 17px;
   line-height: 1.55;
+  color-scheme: light;
   accent-color: var(--primary);
   caret-color: var(--primary);
 }
-.dark .pub {
-  --background: #0d1d17;
-  --foreground: #eef6f2;
-  --card: #15291f;
-  --primary: #8fe0bd;
-  --primary-foreground: #0b2119;
-  --primary-subtle: #1d3a2e;
-  --muted: #162b21;
-  --muted-foreground: #b2c8be;
-  --border: #2d483b;
-  --field: #6d8a7d;
-  --success: #8fe0bd;
-  --danger: #ff9d92;
-  --ink: #b9d2c6;
-  --title: #8fe0bd;
-  --hot: #8fe0bd;
-  --hot-ink: #0b2119;
-  --band: #0b5740;
-}
+/* Las páginas públicas van siempre en blanco, también con el dispositivo en modo oscuro (pedido del host). */
+html:has(.pub), html:has(.pub) body { background: #ffffff; color-scheme: light; }
 .pub ::selection { background: var(--warm); color: #10271f; }
 .pub :focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
 .pub [tabindex="-1"]:focus-visible { outline: none; }
