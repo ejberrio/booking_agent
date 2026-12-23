@@ -53,7 +53,7 @@ function RegistrationContent() {
 
   return (
     <div className="@container mx-auto max-w-6xl">
-      <div className={cn("mb-4 space-y-4", selected && "hidden @3xl:block")}>
+      <div className={cn("mb-4 space-y-4", selected && "hidden @2xl:block")}>
         <div>
           <h1 className="text-2xl font-bold">{t.title}</h1>
           <p className="mt-1 max-w-prose text-sm text-muted-foreground">{t.intro}</p>
@@ -62,7 +62,7 @@ function RegistrationContent() {
       </div>
       <SplitPanel
         selected={Boolean(selected)}
-        className="@3xl:min-h-[24rem]"
+        className="@2xl:min-h-[24rem]"
         list={
           data.bookings.length === 0 ? (
             <p className="p-5 text-sm text-muted-foreground">{t.list.empty}</p>
@@ -140,7 +140,7 @@ function SetupCard({ s }: { s: RegistrationSettings }) {
   return (
     <section className="rounded-2xl border border-border bg-card">
       <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left hover:bg-muted @3xl:px-5">
+        className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left hover:bg-muted @2xl:px-5">
         <span className="min-w-0 flex-1">
           <span className="block font-bold">{t.title}</span>
           {s.missing.length > 0 && (
@@ -151,7 +151,7 @@ function SetupCard({ s }: { s: RegistrationSettings }) {
         <ChevronDown size={18} aria-hidden className={cn("shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
       {open && (
-        <div className="space-y-4 border-t border-border p-4 @3xl:p-5">
+        <div className="space-y-4 border-t border-border p-4 @2xl:p-5">
           <div className="grid items-end gap-4 @xl:grid-cols-2">
             <label className="block space-y-1 text-sm">
               <span className="font-medium">{t.rnt}</span>
@@ -281,7 +281,7 @@ function Detail({ bookingId, onBack }: { bookingId: number; onBack: () => void }
 
       <div className="divide-y divide-border">
         {(d.tra_sent_at || d.tra_error) && (
-          <div className="space-y-1 p-4 text-sm @3xl:px-5">
+          <div className="space-y-1 p-4 text-sm @2xl:px-5">
             {d.tra_error && <p className="rounded-md bg-danger-subtle px-3 py-2 text-danger">{d.tra_error}</p>}
             {d.tra_sent_at && (
               <>
@@ -294,7 +294,7 @@ function Detail({ bookingId, onBack }: { bookingId: number; onBack: () => void }
         )}
 
         {d.editable && (
-          <div className="flex flex-wrap items-center gap-2 p-4 @3xl:px-5">
+          <div className="flex flex-wrap items-center gap-2 p-4 @2xl:px-5">
             {d.token ? (
               <>
                 <Input
@@ -318,16 +318,16 @@ function Detail({ bookingId, onBack }: { bookingId: number; onBack: () => void }
         )}
 
         {!hasData && !editing && d.editable && (
-          <div className="space-y-3 p-4 @3xl:px-5">
+          <div className="space-y-3 p-4 @2xl:px-5">
             <p className="text-sm text-muted-foreground">{t.detail.noData}</p>
             <Button variant="secondary" onClick={() => setEditing(true)}><Pencil size={16} aria-hidden /> {t.detail.edit}</Button>
           </div>
         )}
 
         {editing && d.editable ? (
-          <div className="p-4 @3xl:p-5"><GuestForm value={data} onChange={setData} errors={errors} /></div>
+          <div className="p-4 @2xl:p-5"><GuestForm value={data} onChange={setData} errors={errors} /></div>
         ) : hasData && (
-          <div className="space-y-4 p-4 @3xl:p-5">
+          <div className="space-y-4 p-4 @2xl:p-5">
             <GuestSummary value={d.data!} />
             {d.editable && (
               <Button variant="secondary" onClick={() => setEditing(true)}><Pencil size={16} aria-hidden /> {t.detail.edit}</Button>
@@ -336,7 +336,7 @@ function Detail({ bookingId, onBack }: { bookingId: number; onBack: () => void }
         )}
 
         {d.editable && (hasData || editing) && (
-          <div className="space-y-4 p-4 @3xl:p-5">
+          <div className="space-y-4 p-4 @2xl:p-5">
             <label className="block max-w-sm space-y-1 text-sm">
               <span className="font-medium">{t.detail.cost}</span>
               <Input value={cost ? formatCOP(cost, lang) : ""} inputMode="numeric"
@@ -359,7 +359,7 @@ function Detail({ bookingId, onBack }: { bookingId: number; onBack: () => void }
         )}
 
         {!d.editable && d.status === "tra_partial" && (
-          <div className="p-4 @3xl:p-5">
+          <div className="p-4 @2xl:p-5">
             <Button onClick={() => send.mutate()} disabled={send.isPending}>
               <Send size={16} aria-hidden /> {send.isPending ? t.detail.sending : t.detail.send}
             </Button>

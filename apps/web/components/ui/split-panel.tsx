@@ -19,14 +19,14 @@ export function SplitPanel({
     <div
       className={cn(
         "grid grid-cols-1 overflow-hidden rounded-2xl border border-border bg-card",
-        "@3xl:grid-cols-[19rem_minmax(0,1fr)]",
+        "@2xl:grid-cols-[19rem_minmax(0,1fr)]",
         className,
       )}
     >
-      <div className={cn("min-h-0 min-w-0 overflow-y-auto @3xl:border-r @3xl:border-border", selected && "hidden @3xl:block")}>
+      <div className={cn("min-h-0 min-w-0 overflow-y-auto @2xl:border-r @2xl:border-border", selected && "hidden @2xl:block")}>
         {list}
       </div>
-      <div className={cn("min-h-0 min-w-0", !selected && "hidden @3xl:block")}>{detail}</div>
+      <div className={cn("min-h-0 min-w-0", !selected && "hidden @2xl:block")}>{detail}</div>
     </div>
   );
 }
@@ -86,14 +86,14 @@ export function SplitHeader({
   children: ReactNode;
 }) {
   return (
-    <div className="border-b border-border px-4 py-3 @3xl:px-5">
+    <div className="border-b border-border px-4 py-3 @2xl:px-5">
       <div className="flex items-start gap-1">
         <button
           type="button"
           onClick={onBack}
           aria-label={back}
           title={back}
-          className="-ml-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md hover:bg-muted @3xl:hidden"
+          className="-ml-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md hover:bg-muted @2xl:hidden"
         >
           <ArrowLeft size={18} aria-hidden />
         </button>

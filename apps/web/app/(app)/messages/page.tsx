@@ -58,7 +58,7 @@ function MessagesContent() {
 
   return (
     <div className="@container mx-auto max-w-6xl">
-      <div className={cn("mb-4", selected && "hidden @3xl:block")}>
+      <div className={cn("mb-4", selected && "hidden @2xl:block")}>
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-bold">{t.title}</h1>
           {data.unread > 0 && <Unread>{t.unread(data.unread)}</Unread>}
@@ -68,7 +68,7 @@ function MessagesContent() {
       <SplitPanel
         selected={Boolean(selected)}
         className={cn(
-          "@3xl:h-[calc(100dvh-10.5rem)] @3xl:min-h-[34rem]",
+          "@2xl:h-[calc(100dvh-10.5rem)] @2xl:min-h-[34rem]",
           // En celular el hilo ocupa la pantalla y deja libre la franja del botón del asistente.
           selected && "h-[calc(100dvh-10.5rem)] min-h-[30rem]",
         )}
@@ -195,7 +195,7 @@ function ThreadView({ booking, onBack }: { booking: string; onBack: () => void }
       </SplitHeader>
 
       <div ref={scroller} tabIndex={0} role="log" aria-label={t.title}
-        className="min-h-0 flex-1 overflow-y-auto px-4 py-4 focus-visible:-outline-offset-2 @3xl:px-5">
+        className="min-h-0 flex-1 overflow-y-auto px-4 py-4 focus-visible:-outline-offset-2 @2xl:px-5">
         {d.messages.map((msg, i) => {
           const prev = d.messages[i - 1];
           const newDay = msg.time != null && (!prev?.time || dayLabel(prev.time, lang) !== dayLabel(msg.time, lang));
@@ -211,16 +211,16 @@ function ThreadView({ booking, onBack }: { booking: string; onBack: () => void }
       </div>
 
       {d.can_reply ? (
-        <div className="space-y-2 border-t border-border px-4 py-3 @3xl:px-5">
+        <div className="space-y-2 border-t border-border px-4 py-3 @2xl:px-5">
           <textarea
-            className="block h-16 w-full resize-none @3xl:h-20 rounded-xl border border-field bg-card px-3.5 py-2 text-base outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 sm:text-sm"
+            className="block h-16 w-full resize-none @2xl:h-20 rounded-xl border border-field bg-card px-3.5 py-2 text-base outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 sm:text-sm"
             maxLength={MAX}
             placeholder={t.placeholder}
             aria-label={t.placeholder}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
           />
-          <div className="flex flex-wrap items-center gap-2 @3xl:pr-10">
+          <div className="flex flex-wrap items-center gap-2 @2xl:pr-10">
             <Button onClick={() => send.mutate()} disabled={!draft.trim() || send.isPending}>
               <Send size={16} aria-hidden />
               {send.isPending ? t.sending : t.send}
@@ -236,10 +236,10 @@ function ThreadView({ booking, onBack }: { booking: string; onBack: () => void }
             <span className="text-xs tabular-nums text-muted-foreground">{draft.length}/{MAX}</span>
           </div>
           {/* En celular el aviso aparece al pedir la sugerencia, para no quitarle alto al hilo. */}
-          <p className={cn("text-xs text-muted-foreground @3xl:block @3xl:pr-10", !suggest.data && "hidden")}>{t.suggestHint}</p>
+          <p className={cn("text-xs text-muted-foreground @2xl:block @2xl:pr-10", !suggest.data && "hidden")}>{t.suggestHint}</p>
         </div>
       ) : (
-        <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground @3xl:px-5">{t.cantReply}</p>
+        <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground @2xl:px-5">{t.cantReply}</p>
       )}
     </div>
   );
@@ -254,7 +254,7 @@ function Bubble({ msg, guest, first }: { msg: GuestMessage; guest: string; first
   return (
     <div className={cn("flex flex-col", mine ? "items-end" : "items-start", first ? "mt-3 first:mt-0" : "mt-1")}>
       {first && <p className="mb-1 max-w-full truncate text-xs font-medium text-muted-foreground">{label}</p>}
-      <div className={cn("max-w-[85%] rounded-xl px-3 py-2 text-sm @3xl:max-w-[70%]",
+      <div className={cn("max-w-[85%] rounded-xl px-3 py-2 text-sm @2xl:max-w-[70%]",
         mine ? "bg-primary text-primary-foreground"
           : msg.source === "guest" ? "bg-muted"
           : "border border-dashed border-border text-muted-foreground")}>
