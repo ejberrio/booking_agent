@@ -65,7 +65,7 @@ export function SelectionSummary({
           {lo === hi ? formatCOP(lo, lang) : `${formatCOP(lo, lang)} – ${formatCOP(hi, lang)}`}
         </p>
       )}
-      {base !== null && base !== lo && (
+      {base !== null && base !== lo && days[0].promotions.length > 0 && (
         <p className="text-sm text-muted-foreground">{m.calendar.basePrice(formatCOP(base, lang))}</p>
       )}
       {channelPrices && (

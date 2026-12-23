@@ -176,7 +176,7 @@ export function SuggestionBlock({ block, selected, onToggle, onApplyOne, onRejec
                 <div className="min-w-0 flex-1 space-y-2.5">
                   <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm">
                     <span className="font-bold">{shortRange(s.date_from, s.date_to)}</span>
-                    <PriceChange from={priceSpan(mine.map((n) => n.current_price))} to={s.suggested_price} />
+                    <PriceChange fromText={priceSpan(mine.map((n) => n.current_price))} to={s.suggested_price} />
                     {pctsMine.size === 1 && <span className="text-muted-foreground">{[...pctsMine][0]}</span>}
                   </p>
                   {s.occupied_count > 0 && (
