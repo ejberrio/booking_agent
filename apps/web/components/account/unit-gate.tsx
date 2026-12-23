@@ -27,10 +27,10 @@ export function UnitGate({ children }: { children: React.ReactNode }) {
   if (!isError && data && data.length === 0) {
     return (
       <div className="mx-auto mt-10 max-w-2xl space-y-4">
-        <h2 className="text-center text-lg font-semibold">{t.title}</h2>
+        <h2 className="text-center text-xl font-bold">{t.title}</h2>
         {report.data && (
           <Link href="/report"
-            className="flex items-center justify-center gap-2 rounded-xl border border-primary/40 bg-primary/5 p-3 text-sm font-medium text-primary">
+            className="flex items-center justify-center gap-2 rounded-xl bg-primary-subtle p-3 text-sm font-medium text-primary">
             <FileText size={16} />
             {m.pub.app.seeReport}
           </Link>
@@ -49,7 +49,7 @@ export function UnitGate({ children }: { children: React.ReactNode }) {
             <h3 className="font-semibold">{t.connectTitle}</h3>
             <p className="text-sm text-muted-foreground">{t.connectText}</p>
             <Link href="/onboarding" className="inline-block">
-              <Button className="bg-muted text-foreground">{t.connectCta}</Button>
+              <Button variant="secondary">{t.connectCta}</Button>
             </Link>
           </div>
         </div>

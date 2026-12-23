@@ -1,45 +1,55 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
-// Indicador del Panorama (rediseño #195): etiqueta, cifra en Fraunces y pista opcional.
-// Feature 049: con `href` toda la tarjeta lleva a donde se actúa sobre esa cifra.
+/** Franja de cifras del mes: una sola superficie con divisiones, no una tarjeta por cifra. */
+export function KpiStrip({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    // El fondo se ve por los espacios de 1 px y dibuja las divisiones en cualquier número de columnas.
+    <div
+      className={cn(
+        "grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border lg:grid-cols-5",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+// Una cifra de la franja. Feature 049: con `href` toda la celda lleva a donde se actúa.
 export function Kpi({
   label,
   value,
   hint,
   href,
   actionLabel,
+  className,
 }: {
   label: string;
   value: string;
   hint?: string;
   href?: string;
   actionLabel?: string;
+  className?: string;
 }) {
+  const cell = cn("flex flex-col bg-card px-4 py-3.5", className);
   const body = (
-    <Card className={cn("h-full", href && "transition group-hover:border-primary/40 group-hover:shadow-md")}>
-      <p className="flex items-start justify-between gap-1 text-sm font-semibold text-muted-foreground">
+    <>
+      <span className="flex items-start justify-between gap-1 text-sm text-muted-foreground">
         {label}
-        {href && (
-          <ChevronRight
-            size={16}
-            className="mt-0.5 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary"
-            aria-hidden
-          />
-        )}
-      </p>
-      <p className="mt-1 font-display text-3xl font-semibold">{value}</p>
-      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
-    </Card>
+        {href && <ChevronRight size={16} className="mt-0.5 shrink-0 group-hover:text-primary" aria-hidden />}
+      </span>
+      <span className="mt-1 text-2xl font-bold tabular-nums">{value}</span>
+      {hint && <span className="mt-0.5 text-xs text-muted-foreground">{hint}</span>}
+    </>
   );
-  if (!href) return body;
+  if (!href) return <div className={cell}>{body}</div>;
   return (
     <Link
       href={href}
       aria-label={actionLabel ? `${label}: ${value}. ${actionLabel}` : undefined}
-      className="group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+      className={cn("group transition-colors hover:bg-muted focus-visible:-outline-offset-2", cell)}
     >
       {body}
     </Link>

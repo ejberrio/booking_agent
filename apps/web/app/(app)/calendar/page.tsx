@@ -200,8 +200,8 @@ function CalendarPageContent() {
   return (
     <div className="mx-auto max-w-4xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">{m.calendar.title}</h1>
-        <div className="flex items-center gap-2">
+        <h1 className="text-2xl font-bold">{m.calendar.title}</h1>
+        <div className="flex w-full items-center gap-1.5 sm:w-auto sm:gap-2">
           <Button
             className="bg-muted text-foreground"
             onClick={() => setExtendOpen(true)}
@@ -222,7 +222,7 @@ function CalendarPageContent() {
           <Button className="bg-muted text-foreground" onClick={() => move(-1)}>
             <ChevronLeft size={16} />
           </Button>
-          <span className="w-36 text-center text-sm">
+          <span className="min-w-0 flex-1 text-center text-sm sm:w-36 sm:flex-none">
             {monthLabel(ym.year, ym.month)}
           </span>
           <Button className="bg-muted text-foreground" onClick={() => move(1)}>

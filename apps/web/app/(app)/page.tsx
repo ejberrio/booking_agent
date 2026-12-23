@@ -5,13 +5,13 @@ import { ChevronRight, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import { HorizonBanner } from "@/components/calendar/horizon-banner";
 import { PriceCalendar } from "@/components/calendar/price-calendar";
-import { Kpi } from "@/components/dashboard/kpi";
+import { Kpi, KpiStrip } from "@/components/dashboard/kpi";
+import { SuggestionTickets } from "@/components/dashboard/suggestion-tickets";
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useActiveUnit } from "@/lib/active-unit";
 import { api } from "@/lib/api";
-import { formatCOP, monthLabel, monthRange, shortDate, ymd } from "@/lib/format";
+import { monthLabel, monthRange, shortDate, ymd } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { UnitGate } from "@/components/account/unit-gate";
 
@@ -24,18 +24,25 @@ export default function DashboardPage() {
   );
 }
 
-// Encabezado de tarjeta con enlace "Ver todo" (feature 049).
-function CardHeader({ title, href, linkLabel }: { title: string; href: string; linkLabel: string }) {
+// Bloque del Dashboard: título y enlace "Ver todo" (feature 049), sin caja alrededor.
+function Section({ title, href, linkLabel, children }: {
+  title: string; href: string; linkLabel: string; children: React.ReactNode;
+}) {
   return (
-    <div className="mb-2 flex items-center justify-between gap-2">
-      <p className="text-sm font-semibold">{title}</p>
-      <Link href={href} className="inline-flex items-center gap-0.5 rounded-md text-xs font-semibold text-primary hover:underline">
-        {linkLabel}
-        <ChevronRight size={14} aria-hidden />
-      </Link>
-    </div>
+    <section>
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <h2 className="text-lg font-bold">{title}</h2>
+        <Link href={href} className="inline-flex shrink-0 items-center gap-0.5 rounded-md text-sm font-semibold text-primary hover:underline">
+          {linkLabel}
+          <ChevronRight size={16} aria-hidden />
+        </Link>
+      </div>
+      {children}
+    </section>
   );
 }
+
+const ROW = "-mx-2 flex min-h-11 items-center justify-between gap-3 rounded-md px-2 py-2.5 transition-colors hover:bg-muted";
 
 const REG_TONE: Record<string, "muted" | "warning" | "success" | "danger" | "default"> = {
   none: "warning",
@@ -146,27 +153,40 @@ function DashboardPageContent() {
     : undefined;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
-      <h1 className="text-2xl font-semibold">{m.dashboard.title}</h1>
-      <HorizonBanner status={horizon.data} />
-      {unread > 0 && (
-        <Link
-          href="/messages"
-          className="flex items-center gap-3 rounded-2xl bg-primary-subtle px-4 py-3 text-sm text-primary transition hover:opacity-90"
-        >
-          <MessageSquare size={18} aria-hidden />
-          <span className="flex-1 font-semibold">{m.dashboard.unreadMessages(unread)}</span>
-          <span className="inline-flex items-center gap-0.5 text-xs font-semibold">
-            {m.dashboard.reply}
-            <ChevronRight size={14} aria-hidden />
-          </span>
-        </Link>
-      )}
+    <div className="mx-auto max-w-6xl space-y-8">
+      <h1 className="text-2xl font-bold">{m.dashboard.title}</h1>
+      <div className="space-y-3 empty:hidden">
+        <HorizonBanner status={horizon.data} />
+        {unread > 0 && (
+          <Link
+            href="/messages"
+            className="flex items-center gap-3 rounded-xl bg-primary-subtle px-4 py-3 text-sm text-primary transition-colors hover:underline"
+          >
+            <MessageSquare size={18} aria-hidden />
+            <span className="flex-1 font-semibold">{m.dashboard.unreadMessages(unread)}</span>
+            <span className="inline-flex items-center gap-0.5 font-semibold">
+              {m.dashboard.reply}
+              <ChevronRight size={16} aria-hidden />
+            </span>
+          </Link>
+        )}
+      </div>
+
+      {/* Lo primero es la noche que conviene revisar (principio de producto). */}
+      <Section title={m.dashboard.recentSuggestions} href="/suggestions" linkLabel={m.dashboard.seeAll}>
+        {suggestions.isLoading ? (
+          <Skeleton className="h-36 w-full" />
+        ) : !pending.length ? (
+          <p className="text-sm text-muted-foreground">{m.dashboard.noPendingSuggestions}</p>
+        ) : (
+          <SuggestionTickets items={pending.slice(0, 5)} />
+        )}
+      </Section>
 
       {calendar.isLoading ? (
         <Skeleton className="h-24 w-full" />
       ) : (
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
+        <KpiStrip>
           <Kpi
             label={m.dashboard.occupancy}
             value={`${occupancy}%`}
@@ -199,17 +219,17 @@ function DashboardPageContent() {
             value={String(promos)}
             href="/offers"
             actionLabel={m.dashboard.openOffers}
+            className="col-span-2 lg:col-span-1"
           />
-        </div>
+        </KpiStrip>
       )}
 
-      <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
-        <Card>
-          <CardHeader
-            title={monthLabel(now.getFullYear(), now.getMonth())}
-            href={calendarHref}
-            linkLabel={m.dashboard.open}
-          />
+      <div className="grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <Section
+          title={monthLabel(now.getFullYear(), now.getMonth())}
+          href={calendarHref}
+          linkLabel={m.dashboard.open}
+        >
           {calendar.isLoading ? (
             <Skeleton className="h-72 w-full" />
           ) : (
@@ -222,96 +242,65 @@ function DashboardPageContent() {
               nativeDealDates={nativeDealDates}
             />
           )}
-        </Card>
+        </Section>
 
-        <div className="space-y-4">
-        <Card>
-          <CardHeader title={m.dashboard.channels} href="/onboarding" linkLabel={m.dashboard.manageConnection} />
-          {status.isLoading ? (
-            <Skeleton className="h-16 w-full" />
-          ) : !channels.length ? (
-            <p className="text-xs text-muted-foreground">
-              {m.dashboard.noChannelData}
-            </p>
-          ) : (
-            <ul className="space-y-2 text-xs">
-              {channels.map((c) => (
-                <li key={c.kind}>
-                <Link
-                  href="/onboarding"
-                  className="flex items-center justify-between rounded-lg border border-border px-2 py-1.5 transition hover:border-primary/40 hover:bg-muted"
-                >
-                  <span className="flex items-center gap-2">
-                    <span
-                      className={`inline-block h-2 w-2 rounded-full ${
-                        c.is_active ? "bg-success" : "bg-muted-foreground/40"
-                      }`}
-                      title={c.is_active ? m.dashboard.connected : m.dashboard.inactive}
-                    />
-                    {CHANNEL_NAMES[c.kind] ?? c.kind}
-                  </span>
-                  <span className="text-muted-foreground">
-                    {m.dashboard.bookings(c.bookings)}
-                  </span>
-                </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-
-        <Card>
-          <CardHeader title={m.dashboard.upcomingArrivals} href="/registration" linkLabel={m.dashboard.seeAll} />
-          {registrations.isLoading ? (
-            <Skeleton className="h-24 w-full" />
-          ) : !arrivals.length ? (
-            <p className="text-xs text-muted-foreground">{m.dashboard.noUpcoming}</p>
-          ) : (
-            <ul className="space-y-2 text-xs">
-              {arrivals.map((b) => (
-                <li key={b.booking_id}>
-                  <Link
-                    href={`/registration?booking=${b.booking_id}`}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-border px-2 py-1.5 transition hover:border-primary/40 hover:bg-muted"
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate font-semibold">{b.guest_name || b.ref || "—"}</span>
-                      <span className="block text-muted-foreground">
-                        {arrivalLabel(b.check_in)} · {CHANNEL_NAMES[b.channel] ?? b.channel}
+        <div className="space-y-8">
+          <Section title={m.dashboard.upcomingArrivals} href="/registration" linkLabel={m.dashboard.seeAll}>
+            {registrations.isLoading ? (
+              <Skeleton className="h-24 w-full" />
+            ) : !arrivals.length ? (
+              <p className="text-sm text-muted-foreground">{m.dashboard.noUpcoming}</p>
+            ) : (
+              <ul className="divide-y divide-border border-y border-border text-sm">
+                {arrivals.map((b) => (
+                  <li key={b.booking_id}>
+                    <Link href={`/registration?booking=${b.booking_id}`} className={ROW}>
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold">{b.guest_name || b.ref || "—"}</span>
+                        <span className="block text-muted-foreground">
+                          {arrivalLabel(b.check_in)} · {CHANNEL_NAMES[b.channel] ?? b.channel}
+                        </span>
                       </span>
-                    </span>
-                    <Badge variant={REG_TONE[b.status ?? "none"] ?? "muted"} className="shrink-0">
-                      {m.registration.statuses[b.status ?? "none"]}
-                    </Badge>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
+                      <Badge variant={REG_TONE[b.status ?? "none"] ?? "muted"} className="shrink-0">
+                        {m.registration.statuses[b.status ?? "none"]}
+                      </Badge>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
 
-        <Card>
-          <CardHeader title={m.dashboard.recentSuggestions} href="/suggestions" linkLabel={m.dashboard.seeAll} />
-          {suggestions.isLoading ? (
-            <Skeleton className="h-32 w-full" />
-          ) : !pending.length ? (
-            <p className="text-xs text-muted-foreground">{m.dashboard.noPendingSuggestions}</p>
-          ) : (
-            <ul className="space-y-2 text-xs">
-              {pending.slice(0, 5).map((s) => (
-                <li key={s.id}>
-                  <Link
-                    href="/suggestions"
-                    className="block rounded-lg border border-border px-2 py-1.5 transition hover:border-primary/40 hover:bg-muted"
-                  >
-                    <span className="font-semibold">{formatCOP(s.suggested_price)}</span> · {shortDate(s.date_from, lang)}
-                    {s.rationale?.text ? ` — ${s.rationale.text}` : ""}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
+          <Section title={m.dashboard.channels} href="/onboarding" linkLabel={m.dashboard.manageConnection}>
+            {status.isLoading ? (
+              <Skeleton className="h-16 w-full" />
+            ) : !channels.length ? (
+              <p className="text-sm text-muted-foreground">{m.dashboard.noChannelData}</p>
+            ) : (
+              <ul className="divide-y divide-border border-y border-border text-sm">
+                {channels.map((c) => {
+                  const state = c.is_active ? m.dashboard.connected : m.dashboard.inactive;
+                  return (
+                    <li key={c.kind}>
+                      <Link href="/onboarding" className={ROW}>
+                        <span className="flex items-center gap-2.5">
+                          <span
+                            className={`inline-block h-2 w-2 rounded-full ${
+                              c.is_active ? "bg-success" : "bg-muted-foreground/40"
+                            }`}
+                            title={state}
+                          />
+                          {CHANNEL_NAMES[c.kind] ?? c.kind}
+                          <span className="sr-only">{state}</span>
+                        </span>
+                        <span className="text-muted-foreground">{m.dashboard.bookings(c.bookings)}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Section>
         </div>
       </div>
     </div>

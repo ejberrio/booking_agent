@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 type Variant = "default" | "muted" | "success" | "warning" | "danger";
 
 const styles: Record<Variant, string> = {
-  default: "bg-primary-subtle text-primary",
+  default: "border-primary/50 bg-card text-primary",
   muted: "bg-muted text-muted-foreground",
   success: "bg-success-subtle text-success",
   warning: "bg-accent-subtle text-accent",
@@ -19,7 +19,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold",
+        "inline-flex items-center rounded-md border border-transparent px-2 py-0.5 text-xs font-semibold",
         styles[variant],
         className,
       )}

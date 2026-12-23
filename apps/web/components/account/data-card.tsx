@@ -113,7 +113,7 @@ export function DataCard() {
             ) : (
               <Button className="bg-muted text-foreground" onClick={sendCode}>{t.sendCode}</Button>
             )}
-            <Button className="bg-danger text-white hover:opacity-90" onClick={remove}
+            <Button className="bg-danger text-danger-foreground hover:opacity-90" onClick={remove}
               disabled={!ready || deleting}>
               {deleting ? t.deleting : t.delete}
             </Button>

@@ -70,7 +70,7 @@ export function PriceCalendar({
 
   return (
     <div className="select-none" onPointerUp={commit} onPointerLeave={commit}>
-      <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[10px] text-muted-foreground">
+      <div className="mb-1 grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground">
         {weekdays.map((w, i) => (
           <div key={i} className="truncate">
             {w}
@@ -94,7 +94,7 @@ export function PriceCalendar({
             : reserved
               ? "rgba(239,68,68,0.18)" // reservada: rojo suave
               : eff !== null
-              ? `rgba(37,99,235,${0.12 + ratio * 0.5})`
+              ? `color-mix(in srgb, var(--primary) ${Math.round(8 + ratio * 30)}%, transparent)`
               : undefined;
           return (
             <button
@@ -106,7 +106,7 @@ export function PriceCalendar({
               onPointerEnter={() => dragStart && setDragEnd(date)}
               style={bg ? { backgroundColor: bg } : undefined}
               className={cn(
-                "flex aspect-square flex-col items-center justify-center rounded-md border p-1 text-[10px]",
+                "flex aspect-square flex-col items-center justify-center rounded-md border p-1 text-[10px] tabular-nums sm:text-xs",
                 selected ? "border-primary ring-1 ring-primary" : "border-border",
               )}
             >
@@ -138,7 +138,7 @@ export function PriceCalendar({
           );
         })}
       </div>
-      <div className="mt-2 flex flex-wrap gap-3 text-[10px] text-muted-foreground">
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
         <span className="flex items-center gap-1">
           <span className="h-1.5 w-3 rounded-full bg-red-500" /> {m.calendar.legendBooked}
         </span>

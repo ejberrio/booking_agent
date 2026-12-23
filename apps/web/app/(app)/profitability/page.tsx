@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { UnitGate } from "@/components/account/unit-gate";
-import { Kpi } from "@/components/dashboard/kpi";
+import { Kpi, KpiStrip } from "@/components/dashboard/kpi";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
@@ -75,11 +75,11 @@ function ProfitabilityContent() {
   return (
     <div className="mx-auto max-w-5xl space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold">{t.title}</h1>
+        <h1 className="text-2xl font-bold">{t.title}</h1>
         <p className="text-sm text-muted-foreground">{t.intro}</p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <KpiStrip className="lg:grid-cols-4">
         <Kpi label={t.netAvg} value={money(s.net_monthly_avg)} hint={t.last12} />
         {/* Feature 050: sin arriendo de referencia, la tarjeta lleva a llenarlo. */}
         <Kpi
@@ -95,7 +95,7 @@ function ProfitabilityContent() {
           hint={s.breakeven_nights == null ? t.noRent : t.breakevenHint(s.breakeven_nights)}
           href={s.breakeven_nights == null ? "#profit-settings" : undefined}
         />
-      </div>
+      </KpiStrip>
 
       <Card id="profit-settings" className="scroll-mt-20 space-y-3">
         <div>

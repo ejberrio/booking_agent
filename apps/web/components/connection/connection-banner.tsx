@@ -17,7 +17,7 @@ export function ConnectionBanner() {
   return (
     <div role="alert" className="mb-4 flex flex-wrap items-center gap-2 rounded-md border border-accent/40 bg-accent-subtle px-3 py-2 text-sm">
       <span className="flex-1">{m.connection.banner.lost}</span>
-      <Link href="/onboarding" className="rounded-md bg-accent px-3 py-1 text-xs font-medium text-white">
+      <Link href="/onboarding" className="rounded-md bg-highlight px-3 py-1.5 text-sm font-semibold text-highlight-foreground hover:opacity-90">
         {m.connection.banner.reconnect}
       </Link>
     </div>

@@ -53,11 +53,11 @@ function RegistrationContent() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold">{t.title}</h1>
+        <h1 className="text-2xl font-bold">{t.title}</h1>
         <p className="text-sm text-muted-foreground">{t.intro}</p>
       </div>
       <SetupCard s={data.settings} />
-      <div className="grid gap-4 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
         <div className={cn("space-y-2", selected && "hidden md:block")}>
           {data.bookings.length === 0 && <p className="text-sm text-muted-foreground">{t.list.empty}</p>}
           {data.bookings.map((b) => (

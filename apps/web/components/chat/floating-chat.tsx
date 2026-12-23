@@ -96,11 +96,11 @@ export function FloatingChat() {
           onClick={() => setOpen(true)}
           title={`${t.open} (${t.shortcut})`}
           aria-label={t.open}
-          className="fixed bottom-5 right-5 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition hover:scale-105 hover:opacity-95"
+          className="fixed bottom-5 right-5 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md transition hover:opacity-90"
         >
           <Bot size={22} />
           {busy && (
-            <span className="absolute right-1 top-1 h-2.5 w-2.5 animate-pulse rounded-full bg-amber-400" />
+            <span className="absolute right-1 top-1 h-2.5 w-2.5 animate-pulse rounded-full bg-highlight" />
           )}
         </button>
       )}
@@ -109,7 +109,7 @@ export function FloatingChat() {
         <aside
           role="dialog"
           aria-label={t.title}
-          className="fixed inset-0 z-40 flex flex-col border-l border-border bg-card shadow-2xl md:inset-y-0 md:left-auto md:right-0 md:w-[var(--chat-w)]"
+          className="fixed inset-0 z-40 flex flex-col border-l border-border bg-card shadow-lg md:inset-y-0 md:left-auto md:right-0 md:w-[var(--chat-w)]"
           style={{ ["--chat-w" as string]: `${width}px` }}
         >
           {/* Asa para cambiar el ancho (solo escritorio). */}

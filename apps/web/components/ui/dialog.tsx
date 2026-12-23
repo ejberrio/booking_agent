@@ -22,7 +22,7 @@ export function Dialog({
     >
       <div
         className={cn(
-          "max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-xl",
+          "max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-lg",
           className,
         )}
         onClick={(e) => e.stopPropagation()}
