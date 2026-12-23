@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -96,14 +97,14 @@ export function ExtendPricesDialog({ open, unitTypeId, defaultUntil, maxUntil, o
 
   return (
     <Dialog open={open} onClose={close} className="max-w-3xl">
-      <h2 className="text-base font-semibold">{result ? t.resultTitle : t.title}</h2>
+      <h2 className="text-lg font-bold">{result ? t.resultTitle : t.title}</h2>
       {result ? (
         <ResultView result={result} />
       ) : (
         <>
           <p className="mt-1 text-sm text-muted-foreground">{t.intro}</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            <label className="text-xs">
+            <label className="space-y-1 text-sm">
               <span className="text-muted-foreground">{t.until}</span>
               <Input
                 type="date"
@@ -112,7 +113,7 @@ export function ExtendPricesDialog({ open, unitTypeId, defaultUntil, maxUntil, o
                 onChange={(e) => setUntil(e.target.value)}
               />
             </label>
-            <label className="text-xs">
+            <label className="space-y-1 text-sm">
               <span className="text-muted-foreground">{t.weekendPct}</span>
               <Input
                 type="number"
@@ -122,7 +123,7 @@ export function ExtendPricesDialog({ open, unitTypeId, defaultUntil, maxUntil, o
                 onChange={(e) => setWeekendPct(Math.max(0, Math.min(50, Number(e.target.value) || 0)))}
               />
             </label>
-            <label className="flex items-start gap-2 pt-4 text-xs">
+            <label className="flex items-start gap-2 text-sm sm:pt-6">
               <input
                 type="checkbox"
                 className="mt-0.5"
@@ -145,14 +146,14 @@ export function ExtendPricesDialog({ open, unitTypeId, defaultUntil, maxUntil, o
           ) : data ? (
             <>
               <div className="mt-3 max-h-[45vh] overflow-y-auto rounded-md border border-border">
-                <table className="w-full text-xs">
+                <table className="w-full text-sm">
                   <thead className="sticky top-0 bg-card text-left text-muted-foreground">
                     <tr>
                       <th className="px-2 py-1.5 font-medium">{t.include}</th>
                       <th className="px-2 py-1.5 font-medium">{t.colMonth}</th>
                       <th className="px-2 py-1.5 font-medium">{t.colPrice}</th>
-                      <th className="px-2 py-1.5 font-medium">{t.colNights}</th>
-                      <th className="px-2 py-1.5 font-medium">{t.colDetail}</th>
+                      <th className="hidden px-2 py-1.5 font-medium sm:table-cell">{t.colNights}</th>
+                      <th className="hidden px-2 py-1.5 font-medium sm:table-cell">{t.colDetail}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -162,6 +163,24 @@ export function ExtendPricesDialog({ open, unitTypeId, defaultUntil, maxUntil, o
                         included: mo.included,
                       };
                       const ov = { ...current, ...overrides[mo.month] };
+                      const detail = (
+                        <span className="flex flex-col gap-0.5">
+                          {mo.weekday_price !== null && <span>{formatCOP(mo.weekday_price)}</span>}
+                          {mo.weekend_price !== null && mo.weekend_price !== mo.weekday_price && (
+                            <span>{t.weekendShort(formatCOP(mo.weekend_price))}</span>
+                          )}
+                          {mo.to_open > 0 && <span className="text-success">{t.toOpen(mo.to_open)}</span>}
+                          {mo.kept_closed > 0 && (
+                            <span className="text-muted-foreground">{t.keptClosed(mo.kept_closed)}</span>
+                          )}
+                          {mo.clipped_min > 0 && (
+                            <span className="text-accent">{t.clippedMin(mo.clipped_min)}</span>
+                          )}
+                          {mo.clipped_max > 0 && (
+                            <span className="text-accent">{t.clippedMax(mo.clipped_max)}</span>
+                          )}
+                        </span>
+                      );
                       return (
                         <tr
                           key={mo.month}
@@ -175,13 +194,20 @@ export function ExtendPricesDialog({ open, unitTypeId, defaultUntil, maxUntil, o
                               onChange={(e) => setOverride(mo.month, { included: e.target.checked }, current)}
                             />
                           </td>
-                          <td className="whitespace-nowrap px-2 py-1.5">{label(mo.month)}</td>
+                          <td className="px-2 py-1.5">
+                            <span className="whitespace-nowrap">{label(mo.month)}</span>
+                            {/* En celular no caben cinco columnas: noches y detalle van aquí. */}
+                            <span className="mt-0.5 block text-xs sm:hidden">
+                              {m.common.nights(mo.nights)}
+                              {detail}
+                            </span>
+                          </td>
                           <td className="px-2 py-1.5">
                             <Input
                               type="number"
                               min={1}
                               step={1000}
-                              className="h-7 w-28 text-xs"
+                              className="h-9 w-[5.5rem] px-2 sm:w-28 sm:px-3.5"
                               value={ov.price ?? ""}
                               disabled={!ov.included}
                               onChange={(e) =>
@@ -193,29 +219,14 @@ export function ExtendPricesDialog({ open, unitTypeId, defaultUntil, maxUntil, o
                               }
                             />
                             {mo.proposed_price !== null && (
-                              <span className="mt-0.5 block text-[10px] text-muted-foreground">
+                              <span className="mt-0.5 block text-xs text-muted-foreground">
                                 {t.proposed(formatCOP(mo.proposed_price))}
                               </span>
                             )}
                           </td>
-                          <td className="px-2 py-1.5">{mo.nights}</td>
-                          <td className="px-2 py-1.5">
-                            <span className="flex flex-col gap-0.5">
-                              {mo.weekday_price !== null && <span>{formatCOP(mo.weekday_price)}</span>}
-                              {mo.weekend_price !== null && mo.weekend_price !== mo.weekday_price && (
-                                <span>{t.weekendShort(formatCOP(mo.weekend_price))}</span>
-                              )}
-                              {mo.to_open > 0 && <span className="text-success">{t.toOpen(mo.to_open)}</span>}
-                              {mo.kept_closed > 0 && (
-                                <span className="text-muted-foreground">{t.keptClosed(mo.kept_closed)}</span>
-                              )}
-                              {mo.clipped_min > 0 && (
-                                <span className="text-accent">{t.clippedMin(mo.clipped_min)}</span>
-                              )}
-                              {mo.clipped_max > 0 && (
-                                <span className="text-accent">{t.clippedMax(mo.clipped_max)}</span>
-                              )}
-                            </span>
+                          <td className="hidden px-2 py-1.5 sm:table-cell">{mo.nights}</td>
+                          <td className="hidden px-2 py-1.5 sm:table-cell">
+                            {detail}
                           </td>
                         </tr>
                       );
@@ -249,11 +260,11 @@ export function ExtendPricesDialog({ open, unitTypeId, defaultUntil, maxUntil, o
           )}
 
           <div className="mt-4 flex flex-wrap justify-end gap-2">
-            <Button className="bg-muted text-foreground" onClick={close}>
+            <Button variant="secondary" onClick={close}>
               {t.cancel}
             </Button>
             <Button
-              className="bg-muted text-foreground"
+              variant="secondary"
               disabled={!dirty || preview.isFetching}
               onClick={() => {
                 setAck(false);
@@ -289,8 +300,10 @@ function ResultView({ result }: { result: ExtensionResult }) {
     <>
       <p className="mt-1 text-sm">{t.resultSummary(result.applied_nights, result.opened_nights)}</p>
       {result.not_opened_nights > 0 && (
-        <div className="mt-3 rounded-md border border-accent/40 bg-accent-subtle p-3 text-sm">
-          <p className="font-medium text-accent">⚠ {t.notOpenedTitle}</p>
+        <div className="mt-3 rounded-md bg-accent-subtle p-3 text-sm">
+          <p className="flex items-center gap-2 font-semibold text-accent">
+            <AlertTriangle size={16} className="shrink-0" aria-hidden /> {t.notOpenedTitle}
+          </p>
           <p className="mt-1 text-muted-foreground">{t.notOpenedText(result.not_opened_nights)}</p>
         </div>
       )}

@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp } from "lucide-react";
+import { PriceChange } from "@/components/ui/price-change";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -56,7 +57,7 @@ export function BatchPreviewDialog({ ids, titleOf, onClose, onApplied }: Props) 
 
   return (
     <Dialog open={open} onClose={close} className="max-w-2xl">
-      <h2 className="text-base font-semibold">
+      <h2 className="text-lg font-bold">
         {result ? t.resultTitle : t.previewTitle}
       </h2>
 
@@ -75,7 +76,7 @@ export function BatchPreviewDialog({ ids, titleOf, onClose, onApplied }: Props) 
             .
           </p>
           {preview.data.items.some((i) => i.mode === "promotion" && i.valid) && (
-            <div className="mt-2 space-y-1 rounded-md bg-muted/50 p-2 text-xs text-muted-foreground">
+            <div className="mt-2 space-y-1 rounded-md bg-muted p-3 text-sm text-muted-foreground">
               <p>{t.promoExplain}</p>
               {preview.data.min_price ? (
                 <p>{t.minPriceNote(formatCOP(preview.data.min_price))}</p>
@@ -102,7 +103,7 @@ export function BatchPreviewDialog({ ids, titleOf, onClose, onApplied }: Props) 
             </div>
           )}
           <div className="mt-3 max-h-[50vh] overflow-y-auto rounded-md border border-border">
-            <table className="w-full text-xs">
+            <table className="w-full text-sm">
               <thead className="sticky top-0 bg-card text-left text-muted-foreground">
                 <tr>
                   <th className="px-2 py-1.5 font-medium">{t.colNight}</th>
@@ -120,35 +121,33 @@ export function BatchPreviewDialog({ ids, titleOf, onClose, onApplied }: Props) 
                       className={`border-t border-border ${i.valid ? "" : "text-muted-foreground"}`}
                     >
                       <td className="px-2 py-1.5 whitespace-nowrap">{shortDate(i.date)}</td>
-                      <td className="max-w-[10rem] truncate px-2 py-1.5">{titleOf(i.suggestion_id)}</td>
+                      <td className="max-w-[7rem] break-words sm:max-w-[14rem] px-2 py-1.5">{titleOf(i.suggestion_id)}</td>
                       <td className="px-2 py-1.5">
                         {i.valid && i.mode === "promotion" ? (
                           <span className="flex flex-col gap-0.5">
                             <span className="inline-flex flex-wrap items-center gap-1">
-                              {formatCOP(i.old_price)} →{" "}
-                              <strong>{formatCOP(i.promo_price)}</strong>
-                              <ArrowDown size={12} className="text-orange-500" />
-                              <span className="rounded bg-orange-500/15 px-1 text-[10px] text-orange-600">
+                              <PriceChange from={i.old_price} to={i.promo_price} />
+                              <ArrowDown size={12} className="text-muted-foreground" />
+                              <span className="rounded bg-muted px-1.5 text-xs font-semibold">
                                 {t.modePromo(formatNumber(Number(i.promo_pct)))}
                               </span>
                             </span>
                             {Object.keys(i.final_by_channel).length > 0 && (
-                              <span className="text-[10px] text-muted-foreground">
+                              <span className="text-xs text-muted-foreground">
                                 {t.mobileShort}:{" "}
                                 {Object.entries(i.final_by_channel)
                                   .map(([ch, v]) => `${ch === "booking" ? "Booking" : "Airbnb"} ${formatCOP(v)}`)
                                   .join(" · ")}
                               </span>
                             )}
-                            {i.clipped && <span className="text-[10px] text-accent">{t.clipped}</span>}
+                            {i.clipped && <span className="text-xs text-accent">{t.clipped}</span>}
                           </span>
                         ) : i.valid ? (
-                          <span className="inline-flex items-center gap-1">
-                            {formatCOP(i.old_price)} →{" "}
-                            <strong>{formatCOP(i.new_price)}</strong>
+                          <span className="inline-flex flex-wrap items-center gap-1">
+                            <PriceChange from={i.old_price} to={i.new_price} />
                             {up && <ArrowUp size={12} className="text-success" />}
-                            {down && <ArrowDown size={12} className="text-orange-500" />}
-                            <span className="text-[10px] text-muted-foreground">({t.modeBase})</span>
+                            {down && <ArrowDown size={12} className="text-muted-foreground" />}
+                            <span className="text-xs text-muted-foreground">({t.modeBase})</span>
                           </span>
                         ) : (
                           <span>{t.skippedReason(trServer(i.reason))}</span>
@@ -171,7 +170,7 @@ export function BatchPreviewDialog({ ids, titleOf, onClose, onApplied }: Props) 
           <Button onClick={close}>{m.common.done}</Button>
         ) : (
           <>
-            <Button className="bg-muted text-foreground" onClick={close} disabled={apply.isPending}>
+            <Button variant="secondary" onClick={close} disabled={apply.isPending}>
               {m.common.cancel}
             </Button>
             {stale ? (
@@ -210,7 +209,7 @@ function ResultView({ result, titleOf }: { result: BatchResult; titleOf: (id: nu
         )}
         {result.promotions.length > 0 && <> · {t.promotionsCreated(result.promotions.length)}</>}
       </p>
-      <ul className="mt-3 max-h-[50vh] space-y-1 overflow-y-auto text-xs">
+      <ul className="mt-3 max-h-[50vh] space-y-1 overflow-y-auto text-sm">
         {result.nights.map((n) => (
           <li key={`${n.date}-${n.suggestion_id}`} className="flex justify-between gap-2">
             <span>

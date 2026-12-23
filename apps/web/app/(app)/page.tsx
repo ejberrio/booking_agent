@@ -3,6 +3,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, MessageSquare } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { calendarDayHref } from "@/components/booking/booking-links";
 import { HorizonBanner } from "@/components/calendar/horizon-banner";
 import { PriceCalendar } from "@/components/calendar/price-calendar";
 import { Kpi, KpiStrip } from "@/components/dashboard/kpi";
@@ -56,6 +58,7 @@ const REG_TONE: Record<string, "muted" | "warning" | "success" | "danger" | "def
 function DashboardPageContent() {
   const { m, lang } = useI18n();
   const [unitTypeId] = useActiveUnit();
+  const router = useRouter();
   const now = new Date();
   const { from, to } = monthRange(now.getFullYear(), now.getMonth());
 
@@ -238,7 +241,7 @@ function DashboardPageContent() {
               month={now.getMonth()}
               days={days}
               selection={null}
-              onSelect={() => {}}
+              onSelect={(day) => router.push(calendarDayHref(day))}
               nativeDealDates={nativeDealDates}
             />
           )}

@@ -1,9 +1,10 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ArrowDown, ArrowUp, Info } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, shortDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { Messages } from "@/lib/i18n/messages";
 import type { Suggestion, SuggestionFactor } from "@/lib/types";
@@ -11,6 +12,11 @@ import type { Suggestion, SuggestionFactor } from "@/lib/types";
 function signedPct(pct: number): string {
   const n = Math.round(pct);
   return n >= 0 ? `+${n}%` : `−${Math.abs(n)}%`;
+}
+
+/** "2026-12-26" → "26 dic" dentro del texto de fechas del evento. */
+function readableDates(text: string): string {
+  return text.replace(/\d{4}-\d{2}-\d{2}/g, (iso) => shortDate(iso));
 }
 
 /** Frase del factor en el idioma activo desde sus campos estructurados (feature 021).
@@ -74,23 +80,21 @@ export function Rationale({ rationale }: { rationale: Suggestion["rationale"] })
   if (!rationale) return null;
   const factors = rationale.factors;
   if (!factors?.length) {
-    return rationale.text ? <p className="text-xs">{rationale.text}</p> : null;
+    return rationale.text ? <p className="text-sm">{rationale.text}</p> : null;
   }
   return (
     <div className="space-y-1">
       {factors.map((f, i) => {
         const text = factorText(f, m.rationale);
         return (
-          <div key={i} className="flex items-start gap-1.5 text-xs">
-            <span
-              className={`mt-0.5 inline-block h-1.5 w-1.5 shrink-0 rounded-full ${
-                f.pct == null
-                  ? "bg-sky-500"
-                  : f.pct >= 0
-                    ? "bg-emerald-500"
-                    : "bg-orange-500"
-              }`}
-            />
+          <div key={i} className="flex items-start gap-1.5 text-sm">
+            {f.pct == null ? (
+              <Info size={14} className="mt-[0.2rem] shrink-0 text-muted-foreground" aria-hidden />
+            ) : f.pct >= 0 ? (
+              <ArrowUp size={14} className="mt-[0.2rem] shrink-0 text-success" aria-hidden />
+            ) : (
+              <ArrowDown size={14} className="mt-[0.2rem] shrink-0 text-muted-foreground" aria-hidden />
+            )}
             <span>
               {text}
               {f.event?.source_url && (
@@ -110,7 +114,7 @@ export function Rationale({ rationale }: { rationale: Suggestion["rationale"] })
                 <span className="text-muted-foreground"> · {f.event.location}</span>
               )}
               {f.event?.dates && (
-                <span className="text-muted-foreground"> · {f.event.dates}</span>
+                <span className="text-muted-foreground"> · {readableDates(f.event.dates)}</span>
               )}
               {f.kind === "event" && f.event && <WrongEvent event={f.event} />}
             </span>

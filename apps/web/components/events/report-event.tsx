@@ -53,8 +53,8 @@ export function ReportEvent() {
 
   return (
     <>
-      <Button className="bg-muted text-foreground" onClick={() => setOpen(true)}>
-        <CalendarPlus size={16} className="mr-1" /> {t.button}
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        <CalendarPlus size={16} aria-hidden /> {t.button}
       </Button>
       <Dialog open={open} onClose={close}>
         <div className="space-y-3">
@@ -86,7 +86,7 @@ export function ReportEvent() {
                 <Button type="submit" disabled={busy || f.name.trim().length < 3 || !f.start}>
                   {busy ? t.checking : t.submit}
                 </Button>
-                <Button type="button" className="bg-muted text-foreground" onClick={close}>
+                <Button type="button" variant="secondary" onClick={close}>
                   {t.close}
                 </Button>
               </div>

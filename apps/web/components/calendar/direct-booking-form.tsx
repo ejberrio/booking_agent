@@ -5,7 +5,7 @@ import { CalendarPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { PanelSection } from "@/components/calendar/panel-section";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { formatCOP } from "@/lib/format";
@@ -87,43 +87,42 @@ export function DirectBookingForm({
 
   if (!open) {
     return (
-      <Button variant="secondary" className="w-full" onClick={() => setOpen(true)}>
-        <CalendarPlus size={16} className="mr-1" aria-hidden /> {t.open}
-      </Button>
+      <PanelSection>
+        <Button variant="secondary" className="w-full" onClick={() => setOpen(true)}>
+          <CalendarPlus size={16} aria-hidden /> {t.open}
+        </Button>
+      </PanelSection>
     );
   }
 
   return (
-    <Card className="space-y-3">
-      <div>
-        <p className="text-sm font-semibold">{t.title}</p>
-        <p className="text-xs text-muted-foreground">{t.hint}</p>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <label className="space-y-1 text-xs">
+    <PanelSection title={t.title}>
+      <p className="text-sm text-muted-foreground">{t.hint}</p>
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-1 xl:grid-cols-2">
+        <label className="space-y-1 text-sm">
           <span className="font-medium">{t.checkIn}</span>
           <Input type="date" value={checkIn} onChange={(e) => setCheckIn(e.target.value)} />
         </label>
-        <label className="space-y-1 text-xs">
+        <label className="space-y-1 text-sm">
           <span className="font-medium">{t.checkOut}</span>
           <Input type="date" value={checkOut} onChange={(e) => setCheckOut(e.target.value)} />
         </label>
       </div>
       {nights >= 1 && <p className="text-xs text-muted-foreground">{t.nights(nights)}</p>}
-      <label className="block space-y-1 text-xs">
+      <label className="block space-y-1 text-sm">
         <span className="font-medium">{t.amount}</span>
         <Input inputMode="numeric" value={amount} onChange={(e) => setAmount(digits(e.target.value))}
           placeholder="700000" />
         {amount && <span className="text-muted-foreground">{formatCOP(Number(amount), lang)}</span>}
       </label>
-      <label className="block space-y-1 text-xs">
+      <label className="block space-y-1 text-sm">
         <span className="font-medium">{t.cleaning}</span>
         <Input inputMode="numeric" value={cleaning} onChange={(e) => setCleaning(digits(e.target.value))} />
         <span className="text-muted-foreground">
           {t.cleaningHint(defaultCleaning != null ? formatCOP(defaultCleaning, lang) : "")}
         </span>
       </label>
-      <label className="block space-y-1 text-xs">
+      <label className="block space-y-1 text-sm">
         <span className="font-medium">{t.guest}</span>
         <Input value={guest} maxLength={200} onChange={(e) => setGuest(e.target.value)} />
       </label>
@@ -131,6 +130,6 @@ export function DirectBookingForm({
         <Button onClick={submit} disabled={save.isPending}>{t.save}</Button>
         <Button variant="ghost" onClick={() => setOpen(false)}>{m.common.cancel}</Button>
       </div>
-    </Card>
+    </PanelSection>
   );
 }
