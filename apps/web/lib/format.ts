@@ -101,3 +101,25 @@ export function dateWithYear(iso: string, lang?: Lang): string {
     timeZone: "UTC",
   }).format(new Date(Date.UTC(y, m - 1, d)));
 }
+
+/** Hora local corta: "9:33 a. m." / "9:33 AM". */
+export function clock(iso: string, lang?: Lang): string {
+  return new Date(iso).toLocaleTimeString(locale(lang), { hour: "numeric", minute: "2-digit" });
+}
+
+/** Día local con nombre: "mié, 23 dic" (con año si no es el actual). */
+export function dayLabel(iso: string, lang?: Lang): string {
+  const d = new Date(iso);
+  return new Intl.DateTimeFormat(locale(lang), {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }),
+  }).format(d);
+}
+
+/** Para listas: la hora si fue hoy; si no, el día. */
+export function whenShort(iso: string, lang?: Lang): string {
+  const d = new Date(iso);
+  return d.toDateString() === new Date().toDateString() ? clock(iso, lang) : dayLabel(iso, lang);
+}

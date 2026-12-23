@@ -1,8 +1,10 @@
 "use client";
 
 import { Plus, Trash2 } from "lucide-react";
-import { useMemo } from "react";
+import { cloneElement, useId, useMemo, type ReactElement } from "react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { dateWithYear } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { GuestData, GuestPerson } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -28,19 +30,31 @@ export const emptyGuests = (): GuestData => ({
 
 type Errors = Record<string, string[]> | undefined;
 
-const select = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm";
+// 16 px en celular: con menos, iPhone acerca la pantalla al tocar un campo.
+const input = "h-11 text-base sm:h-10 sm:text-sm";
+const select = cn(
+  "w-full rounded-xl border border-field bg-card px-3 outline-none transition",
+  "focus:border-primary focus:ring-2 focus:ring-primary/20 aria-[invalid=true]:border-danger",
+  input,
+);
 
-export function GuestForm({ value, onChange, errors, disabled }: {
-  value: GuestData; onChange: (v: GuestData) => void; errors?: Errors; disabled?: boolean;
-}) {
-  const { m, lang } = useI18n();
-  const t = m.registration;
-  const countries = useMemo(() => {
+function useCountries() {
+  const { lang } = useI18n();
+  return useMemo(() => {
     let names: Intl.DisplayNames | null = null;
     try { names = new Intl.DisplayNames([lang], { type: "region" }); } catch { /* sin soporte */ }
     return COUNTRIES.map((c) => ({ code: c, name: names?.of(c) ?? c }))
       .sort((a, b) => (a.code === "CO" ? -1 : b.code === "CO" ? 1 : a.name.localeCompare(b.name, lang)));
   }, [lang]);
+}
+
+export function GuestForm({ value, onChange, errors }: {
+  value: GuestData; onChange: (v: GuestData) => void; errors?: Errors;
+}) {
+  const { m } = useI18n();
+  const t = m.registration;
+  const id = useId();
+  const countries = useCountries();
   const foreign = [value.main, ...value.companions].some((p) => p.nationality && p.nationality !== "CO");
 
   const setPerson = (i: number, p: GuestPerson) =>
@@ -51,17 +65,17 @@ export function GuestForm({ value, onChange, errors, disabled }: {
     const bad = (f: string) => errors?.[key]?.includes(f);
     const set = (f: keyof GuestPerson, v: string) => setPerson(i, { ...p, [f]: v || (f === "birth_date" ? null : "") });
     return (
-      <fieldset key={key} disabled={disabled} className="space-y-2 rounded-md border border-border p-3">
-        <div className="flex items-center justify-between">
-          <legend className="text-sm font-medium">{i < 0 ? t.form.main : t.form.companion(i + 1)}</legend>
-          {i >= 0 && !disabled && (
-            <button type="button" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-danger"
+      <section key={key} role="group" aria-labelledby={`${id}-${key}`} className={section}>
+        <div className="flex min-h-8 items-center justify-between gap-2">
+          <h3 id={`${id}-${key}`} className="font-bold">{i < 0 ? t.form.main : t.form.companion(i + 1)}</h3>
+          {i >= 0 && (
+            <button type="button" className="-mr-2 inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-sm text-muted-foreground hover:bg-danger-subtle hover:text-danger"
               onClick={() => onChange({ ...value, companions: value.companions.filter((_, j) => j !== i) })}>
-              <Trash2 className="h-3 w-3" /> {t.form.remove}
+              <Trash2 size={14} aria-hidden /> {t.form.remove}
             </button>
           )}
         </div>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
           <Field label={t.form.nationality} bad={bad("nationality")} t={t.form.invalid}>
             <select className={select} value={p.nationality} onChange={(e) => set("nationality", e.target.value)}>
               <option value="">{t.form.pick}</option>
@@ -75,40 +89,42 @@ export function GuestForm({ value, onChange, errors, disabled }: {
             </select>
           </Field>
           <Field label={t.form.docNumber} bad={bad("doc_number")} t={t.form.invalid}>
-            <Input value={p.doc_number} onChange={(e) => set("doc_number", e.target.value)} autoComplete="off"
+            <Input className={input} value={p.doc_number} onChange={(e) => set("doc_number", e.target.value)} autoComplete="off"
               inputMode={["PA", "CE"].includes(p.doc_type) ? "text" : "numeric"} maxLength={24} />
           </Field>
           <Field label={t.form.birthDate} bad={bad("birth_date")} t={t.form.invalid}
             help={p.nationality && p.nationality !== "CO" ? t.form.birthHelp : undefined}>
-            <Input type="date" value={p.birth_date ?? ""} onChange={(e) => set("birth_date", e.target.value)} />
+            <Input className={input} type="date" value={p.birth_date ?? ""} onChange={(e) => set("birth_date", e.target.value)} />
           </Field>
           <Field label={t.form.firstNames} bad={bad("first_names")} t={t.form.invalid}>
-            <Input value={p.first_names} onChange={(e) => set("first_names", e.target.value)} maxLength={60}
+            <Input className={input} value={p.first_names} onChange={(e) => set("first_names", e.target.value)} maxLength={60}
               autoComplete={i < 0 ? "given-name" : "off"} />
           </Field>
           <Field label={t.form.lastNames} bad={bad("last_names")} t={t.form.invalid}>
-            <Input value={p.last_names} onChange={(e) => set("last_names", e.target.value)} maxLength={60}
+            <Input className={input} value={p.last_names} onChange={(e) => set("last_names", e.target.value)} maxLength={60}
               autoComplete={i < 0 ? "family-name" : "off"} />
           </Field>
         </div>
-      </fieldset>
+      </section>
     );
   };
 
   const tripBad = (f: string) => errors?.trip?.includes(f);
   return (
-    <div className="space-y-3">
+    <div className="divide-y divide-border">
       {person(value.main, -1)}
       {value.companions.map((c, i) => person(c, i))}
-      {!disabled && value.companions.length < MAX_COMPANIONS && (
-        <button type="button" className="inline-flex items-center gap-1 text-sm font-medium text-primary"
-          onClick={() => onChange({ ...value, companions: [...value.companions, emptyPerson()] })}>
-          <Plus className="h-4 w-4" /> {t.form.addCompanion}
-        </button>
+      {value.companions.length < MAX_COMPANIONS && (
+        <div className="py-3">
+          <Button type="button" variant="ghost" className="-ml-4"
+            onClick={() => onChange({ ...value, companions: [...value.companions, emptyPerson()] })}>
+            <Plus size={16} aria-hidden /> {t.form.addCompanion}
+          </Button>
+        </div>
       )}
-      <fieldset disabled={disabled} className="space-y-2 rounded-md border border-border p-3">
-        <legend className="text-sm font-medium">{t.form.trip}</legend>
-        <div className="grid gap-2 sm:grid-cols-2">
+      <section role="group" aria-labelledby={`${id}-trip`} className={section}>
+        <h3 id={`${id}-trip`} className="font-bold">{t.form.trip}</h3>
+        <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
           <Field label={t.form.motive} bad={tripBad("motive")} t={t.form.invalid}>
             <select className={select} value={value.motive} onChange={(e) => onChange({ ...value, motive: e.target.value })}>
               <option value="">{t.form.pick}</option>
@@ -116,32 +132,79 @@ export function GuestForm({ value, onChange, errors, disabled }: {
             </select>
           </Field>
           <Field label={t.form.residence} bad={tripBad("residence_city")} t={t.form.invalid}>
-            <Input value={value.residence_city} maxLength={80}
+            <Input className={input} value={value.residence_city} maxLength={80}
               onChange={(e) => onChange({ ...value, residence_city: e.target.value })} />
           </Field>
           <Field label={t.form.origin} bad={tripBad("origin_city")} t={t.form.invalid}>
-            <Input value={value.origin_city} maxLength={80}
+            <Input className={input} value={value.origin_city} maxLength={80}
               onChange={(e) => onChange({ ...value, origin_city: e.target.value })} />
           </Field>
           <Field label={t.form.destination} bad={tripBad("destination_city")} t={t.form.invalid}
             help={foreign ? t.form.destinationHelp : undefined}>
-            <Input value={value.destination_city ?? ""} maxLength={80}
+            <Input className={input} value={value.destination_city ?? ""} maxLength={80}
               onChange={(e) => onChange({ ...value, destination_city: e.target.value || null })} />
           </Field>
         </div>
-      </fieldset>
+      </section>
     </div>
   );
 }
 
+const section = "space-y-3 py-5 first:pt-0 last:pb-0";
+
 function Field({ label, bad, t, help, children }: {
-  label: string; bad?: boolean; t: string; help?: string; children: React.ReactNode;
+  label: string; bad?: boolean; t: string; help?: string; children: ReactElement<{ "aria-invalid"?: boolean }>;
 }) {
   return (
-    <label className={cn("block space-y-1 text-xs", bad && "text-danger")}>
-      <span className="font-medium">{label}</span>
-      <div className={cn(bad && "rounded-md ring-1 ring-red-500")}>{children}</div>
-      {bad ? <span>{t}</span> : help ? <span className="text-muted-foreground">{help}</span> : null}
+    <label className="block space-y-1 text-sm">
+      <span className={cn("font-medium", bad && "text-danger")}>{label}</span>
+      {cloneElement(children, { "aria-invalid": bad || undefined })}
+      {bad ? <span className="block text-xs text-danger">{t}</span>
+        : help ? <span className="block text-xs text-muted-foreground">{help}</span> : null}
     </label>
+  );
+}
+
+/** Los mismos datos para LEER: el anfitrión los revisa aquí antes de enviar la TRA. */
+export function GuestSummary({ value }: { value: GuestData }) {
+  const { m, lang } = useI18n();
+  const t = m.registration;
+  const countries = useCountries();
+  const person = (p: GuestPerson, title: string) => (
+    <Facts key={title} title={title} rows={[
+      [t.form.firstNames, p.first_names],
+      [t.form.lastNames, p.last_names],
+      [t.docTypes[p.doc_type] ?? t.form.docNumber, p.doc_number],
+      [t.form.nationality, countries.find((c) => c.code === p.nationality)?.name ?? p.nationality],
+      [t.form.birthDate, p.birth_date ? dateWithYear(p.birth_date, lang) : ""],
+    ]} />
+  );
+  return (
+    <div className="divide-y divide-border">
+      {person(value.main, t.form.main)}
+      {value.companions.map((c, i) => person(c, t.form.companion(i + 1)))}
+      <Facts title={t.form.trip} rows={[
+        [t.form.motive, t.motives[value.motive] ?? value.motive],
+        [t.form.residence, value.residence_city],
+        [t.form.origin, value.origin_city],
+        [t.form.destination, value.destination_city ?? ""],
+      ]} />
+    </div>
+  );
+}
+
+function Facts({ title, rows }: { title: string; rows: [string, string][] }) {
+  return (
+    <section className={section}>
+      <h3 className="font-bold">{title}</h3>
+      <dl className="grid gap-x-4 gap-y-3 text-sm sm:grid-cols-2">
+        {rows.map(([k, v]) => (
+          <div key={k} className="min-w-0">
+            <dt className="text-muted-foreground">{k}</dt>
+            <dd className="font-medium [overflow-wrap:anywhere]">{v || "—"}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

@@ -61,7 +61,7 @@ export default function CheckinPage() {
         <LanguageSwitcher />
       </header>
       <main className="mx-auto w-full max-w-2xl flex-1 space-y-4 px-4 pb-12">
-        <h1 className="text-2xl font-semibold">{t.title}</h1>
+        <h1 className="text-2xl font-bold">{t.title}</h1>
         {info === null && <Skeleton className="h-64" />}
         {info === "closed" && <Card><p className="text-sm">{t.closed}</p></Card>}
         {info && info !== "closed" && state === "done" && <Card><p className="text-sm">{t.done}</p></Card>}
@@ -73,7 +73,7 @@ export default function CheckinPage() {
             </p>
             <p className="text-sm text-muted-foreground">{t.intro}</p>
             {info.submitted && <p className="rounded-md bg-success-subtle p-2 text-sm text-success">{t.already}</p>}
-            <GuestForm value={data} onChange={setData} errors={errors} />
+            <Card className="p-4 sm:p-5"><GuestForm value={data} onChange={setData} errors={errors} /></Card>
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
               <span>

@@ -1,25 +1,25 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, IdCard, Sparkles } from "lucide-react";
+import { IdCard, Inbox, Send, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { BookingLinks } from "@/components/booking/booking-links";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Fragment, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { checkinUrl } from "@/components/registration/guest-form";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardTitle } from "@/components/ui/card";
+import { Card, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SplitHeader, SplitPanel, SplitRow } from "@/components/ui/split-panel";
 import { api } from "@/lib/api";
-import { dateTime, dateWithYear, shortRange } from "@/lib/format";
+import { channelName } from "@/lib/channel";
+import { clock, dateWithYear, dayLabel, shortRange, whenShort } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { Conversation, GuestMessage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 // Mensajes de huéspedes (feature 045, #186). Se leen en vivo de Beds24; nada se envía solo.
-const CHANNEL: Record<string, string> = { booking: "Booking.com", airbnb: "Airbnb", direct: "Directa" };
 const MAX = 2000;
 
 export default function MessagesPage() {
@@ -31,7 +31,7 @@ export default function MessagesPage() {
 }
 
 function MessagesContent() {
-  const { m, lang } = useI18n();
+  const { m } = useI18n();
   const t = m.messages;
   const router = useRouter();
   const selected = useSearchParams().get("booking");
@@ -57,51 +57,77 @@ function MessagesContent() {
   }
 
   return (
-    <div className="space-y-4">
-      <div>
-        <div className="flex items-center gap-2">
+    <div className="@container mx-auto max-w-6xl">
+      <div className={cn("mb-4", selected && "hidden @3xl:block")}>
+        <div className="flex items-center gap-3">
           <h1 className="text-2xl font-bold">{t.title}</h1>
-          {data.unread > 0 && <Badge>{t.unread(data.unread)}</Badge>}
+          {data.unread > 0 && <Unread>{t.unread(data.unread)}</Unread>}
         </div>
-        <p className="text-sm text-muted-foreground">{t.intro}</p>
+        <p className="mt-1 max-w-prose text-sm text-muted-foreground">{t.intro}</p>
       </div>
-      <div className="grid gap-4 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-        <div className={cn("space-y-2", selected && "hidden md:block")}>
-          {data.conversations.length === 0 && <p className="text-sm text-muted-foreground">{t.empty}</p>}
-          {data.conversations.map((c) => (
-            <ConversationRow key={c.booking} c={c} active={c.booking === selected} onClick={() => open(c.booking)} />
-          ))}
-        </div>
-        <div className={cn(!selected && "hidden md:block")}>
-          {selected ? (
+      <SplitPanel
+        selected={Boolean(selected)}
+        className={cn(
+          "@3xl:h-[calc(100dvh-10.5rem)] @3xl:min-h-[34rem]",
+          // En celular el hilo ocupa la pantalla y deja libre la franja del botón del asistente.
+          selected && "h-[calc(100dvh-10.5rem)] min-h-[30rem]",
+        )}
+        list={
+          data.conversations.length === 0 ? (
+            <p className="p-5 text-sm text-muted-foreground">{t.empty}</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {data.conversations.map((c) => (
+                <ConversationRow key={c.booking} c={c} active={c.booking === selected} onClick={() => open(c.booking)} />
+              ))}
+            </ul>
+          )
+        }
+        detail={
+          selected ? (
             <ThreadView booking={selected} onBack={() => open(null)} />
           ) : (
-            <Card><CardDescription>{t.pick}</CardDescription></Card>
-          )}
-        </div>
-      </div>
+            <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-sm text-muted-foreground">
+              <Inbox size={24} aria-hidden />
+              <p>{t.pick}</p>
+            </div>
+          )
+        }
+      />
     </div>
   );
+}
 
-  function ConversationRow({ c, active, onClick }: { c: Conversation; active: boolean; onClick: () => void }) {
-    return (
-      <button type="button" onClick={onClick}
-        className={cn("w-full rounded-md border p-3 text-left text-sm transition-colors",
-          active ? "border-primary bg-primary/5" : "border-border bg-card hover:bg-muted")}>
-        <div className="flex items-center justify-between gap-2">
-          <span className={cn("truncate", c.unread > 0 && "font-semibold")}>{c.guest_name || t.guest}</span>
-          {c.unread > 0 && <Badge>{c.unread}</Badge>}
-        </div>
-        <p className="truncate text-xs text-muted-foreground">
-          {CHANNEL[c.channel] ?? c.channel} · {c.unit ?? ""} · {shortRange(c.check_in, c.check_out, lang)}
-        </p>
-        <p className={cn("mt-1 line-clamp-2 text-xs", c.unread > 0 ? "text-foreground" : "text-muted-foreground")}>
+/** Sin leer: amarillo, igual que el contador del menú. */
+function Unread({ children }: { children: ReactNode }) {
+  return (
+    <span className="rounded-full bg-highlight px-2 py-0.5 text-xs font-semibold text-highlight-foreground">{children}</span>
+  );
+}
+
+function ConversationRow({ c, active, onClick }: { c: Conversation; active: boolean; onClick: () => void }) {
+  const { m, lang } = useI18n();
+  const t = m.messages;
+  const unread = c.unread > 0;
+  return (
+    <SplitRow
+      title={c.guest_name || t.guest}
+      strong={unread}
+      active={active}
+      onClick={onClick}
+      aside={c.last_time && <span className="text-xs text-muted-foreground">{whenShort(c.last_time, lang)}</span>}
+    >
+      <span className="mt-1 flex items-start gap-2">
+        <span className={cn("line-clamp-2 min-w-0 flex-1 [overflow-wrap:anywhere]", !unread && "text-muted-foreground")}>
           {c.last_source === "host" ? `${t.you}: ` : ""}{c.last_text}
-        </p>
-        {c.last_time && <p className="mt-1 text-[11px] text-muted-foreground">{dateTime(c.last_time, lang)}</p>}
-      </button>
-    );
-  }
+        </span>
+        {unread && <Unread>{c.unread}</Unread>}
+      </span>
+      <span className="mt-1 block text-xs text-muted-foreground">
+        {[channelName(m, c.channel), shortRange(c.check_in, c.check_out, lang), c.unit].filter(Boolean).join(" · ")}
+      </span>
+    </SplitRow>
+  );
 }
 
 function ThreadView({ booking, onBack }: { booking: string; onBack: () => void }) {
@@ -109,7 +135,7 @@ function ThreadView({ booking, onBack }: { booking: string; onBack: () => void }
   const t = m.messages;
   const qc = useQueryClient();
   const [draft, setDraft] = useState("");
-  const bottom = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   const thread = useQuery({ queryKey: ["messages", booking], queryFn: () => api.thread(booking) });
 
   // Abrir el hilo lo marca leído en Beds24: refresca la bandeja y el contador del menú.
@@ -117,7 +143,11 @@ function ThreadView({ booking, onBack }: { booking: string; onBack: () => void }
     if (thread.data) qc.invalidateQueries({ queryKey: ["messages"], exact: true });
   }, [thread.data, qc]);
   useEffect(() => { setDraft(""); }, [booking]);
-  useEffect(() => { bottom.current?.scrollIntoView({ block: "end" }); }, [thread.data?.messages.length]);
+  // Siempre a la vista el último mensaje, sin mover la página.
+  useEffect(() => {
+    const el = scroller.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [booking, thread.data?.messages.length]);
 
   const send = useMutation({
     mutationFn: () => api.sendMessage(booking, draft.trim()),
@@ -141,83 +171,100 @@ function ThreadView({ booking, onBack }: { booking: string; onBack: () => void }
     onError: (e: Error) => toast.error(e.message),
   });
 
-  if (thread.isLoading) return <Skeleton className="h-96" />;
-  if (thread.isError) return <p className="text-sm text-danger">{(thread.error as Error).message}</p>;
+  if (thread.isLoading) return <div className="p-5"><Skeleton className="h-72" /></div>;
+  if (thread.isError) return <p className="p-5 text-sm text-danger">{(thread.error as Error).message}</p>;
   const d = thread.data;
   if (!d) return null;
 
-  return (
-    <Card className="flex flex-col gap-3">
-      <div className="flex items-start gap-2">
-        <button type="button" onClick={onBack} className="mt-0.5 md:hidden" aria-label={t.back}>
-          <ArrowLeft className="h-4 w-4" />
-        </button>
-        <div className="min-w-0">
-          <CardTitle className="truncate">{d.guest_name || t.guest}</CardTitle>
-          <CardDescription>
-            {CHANNEL[d.channel] ?? d.channel} · {d.unit ?? ""} · {t.stay(dateWithYear(d.check_in, lang), dateWithYear(d.check_out, lang))}
-          </CardDescription>
-          <div className="-mx-2 mt-1">
-            <BookingLinks
-              calendar={{ checkIn: d.check_in, unitTypeId: d.unit_type_id }}
-              registrationId={d.booking_id}
-            />
-          </div>
-        </div>
-      </div>
+  // El año solo cuando no es el actual: en celular cada línea del encabezado le quita alto al hilo.
+  const thisYear = String(new Date().getFullYear());
+  const stay = [d.check_in, d.check_out].every((x) => x.startsWith(thisYear))
+    ? shortRange(d.check_in, d.check_out, lang)
+    : t.stay(dateWithYear(d.check_in, lang), dateWithYear(d.check_out, lang));
 
-      <div className="max-h-[55vh] space-y-2 overflow-y-auto pr-1">
-        {d.messages.map((msg, i) => <Bubble key={msg.id ?? i} msg={msg} />)}
-        <div ref={bottom} />
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <SplitHeader title={d.guest_name || t.guest} back={t.back} onBack={onBack} links={<BookingLinks
+            calendar={{ checkIn: d.check_in, unitTypeId: d.unit_type_id }}
+            registrationId={d.booking_id}
+          />}>
+        <p className="text-sm text-muted-foreground">
+          {[channelName(m, d.channel), stay, d.unit]
+            .filter(Boolean).join(" · ")}
+        </p>
+      </SplitHeader>
+
+      <div ref={scroller} tabIndex={0} role="log" aria-label={t.title}
+        className="min-h-0 flex-1 overflow-y-auto px-4 py-4 focus-visible:-outline-offset-2 @3xl:px-5">
+        {d.messages.map((msg, i) => {
+          const prev = d.messages[i - 1];
+          const newDay = msg.time != null && (!prev?.time || dayLabel(prev.time, lang) !== dayLabel(msg.time, lang));
+          return (
+            <Fragment key={msg.id ?? i}>
+              {newDay && (
+                <p className="py-3 text-center text-xs font-medium text-muted-foreground first:pt-0">{dayLabel(msg.time!, lang)}</p>
+              )}
+              <Bubble msg={msg} guest={d.guest_name || t.guest} first={newDay || prev?.source !== msg.source} />
+            </Fragment>
+          );
+        })}
       </div>
 
       {d.can_reply ? (
-        <div className="space-y-2 border-t border-border pt-3">
+        <div className="space-y-2 border-t border-border px-4 py-3 @3xl:px-5">
           <textarea
-            className="w-full rounded-xl border border-border bg-card p-2 text-sm"
-            rows={4}
+            className="block h-16 w-full resize-none @3xl:h-20 rounded-xl border border-field bg-card px-3.5 py-2 text-base outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 sm:text-sm"
             maxLength={MAX}
             placeholder={t.placeholder}
+            aria-label={t.placeholder}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
           />
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 @3xl:pr-10">
             <Button onClick={() => send.mutate()} disabled={!draft.trim() || send.isPending}>
+              <Send size={16} aria-hidden />
               {send.isPending ? t.sending : t.send}
             </Button>
-            <Button className="bg-muted text-foreground" onClick={() => suggest.mutate()} disabled={suggest.isPending}>
-              <Sparkles className="mr-1 h-4 w-4" />
+            <Button variant="secondary" onClick={() => suggest.mutate()} disabled={suggest.isPending}>
+              <Sparkles size={16} aria-hidden />
               {suggest.isPending ? t.suggesting : t.suggest}
             </Button>
-            <Button className="bg-muted text-foreground" onClick={() => regLink.mutate()} disabled={regLink.isPending}>
-              <IdCard className="mr-1 h-4 w-4" />
+            <Button variant="secondary" onClick={() => regLink.mutate()} disabled={regLink.isPending}>
+              <IdCard size={16} aria-hidden />
               {m.registration.link.insert}
             </Button>
-            <span className="ml-auto text-[11px] text-muted-foreground">{draft.length}/{MAX}</span>
+            <span className="text-xs tabular-nums text-muted-foreground">{draft.length}/{MAX}</span>
           </div>
-          <p className="text-[11px] text-muted-foreground">{t.suggestHint}</p>
+          {/* En celular el aviso aparece al pedir la sugerencia, para no quitarle alto al hilo. */}
+          <p className={cn("text-xs text-muted-foreground @3xl:block @3xl:pr-10", !suggest.data && "hidden")}>{t.suggestHint}</p>
         </div>
       ) : (
-        <p className="text-xs text-muted-foreground">{t.cantReply}</p>
+        <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground @3xl:px-5">{t.cantReply}</p>
       )}
-    </Card>
+    </div>
   );
+}
 
-  function Bubble({ msg }: { msg: GuestMessage }) {
-    const mine = msg.source === "host";
-    const label = { guest: d!.guest_name || t.guest, host: t.you, system: t.system, internalNote: t.note }[msg.source];
-    return (
-      <div className={cn("flex", mine ? "justify-end" : "justify-start")}>
-        <div className={cn("max-w-[85%] rounded-lg px-3 py-2 text-sm",
-          mine ? "bg-primary text-primary-foreground"
-            : msg.source === "guest" ? "bg-muted"
-            : "border border-dashed border-border text-muted-foreground")}>
-          <p className={cn("text-[11px] font-medium", mine ? "text-primary-foreground/80" : "text-muted-foreground")}>
-            {label}{msg.time ? ` · ${dateTime(msg.time, lang)}` : ""}
+/** Huésped a la izquierda, tú a la derecha; avisos de la plataforma y notas, con borde punteado. */
+function Bubble({ msg, guest, first }: { msg: GuestMessage; guest: string; first: boolean }) {
+  const { m, lang } = useI18n();
+  const t = m.messages;
+  const mine = msg.source === "host";
+  const label = { guest, host: t.you, system: t.system, internalNote: t.note }[msg.source];
+  return (
+    <div className={cn("flex flex-col", mine ? "items-end" : "items-start", first ? "mt-3 first:mt-0" : "mt-1")}>
+      {first && <p className="mb-1 max-w-full truncate text-xs font-medium text-muted-foreground">{label}</p>}
+      <div className={cn("max-w-[85%] rounded-xl px-3 py-2 text-sm @3xl:max-w-[70%]",
+        mine ? "bg-primary text-primary-foreground"
+          : msg.source === "guest" ? "bg-muted"
+          : "border border-dashed border-border text-muted-foreground")}>
+        <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{msg.text}</p>
+        {msg.time && (
+          <p className={cn("mt-0.5 text-right text-[11px]", mine ? "text-primary-foreground/80" : "text-muted-foreground")}>
+            {clock(msg.time, lang)}
           </p>
-          <p className="whitespace-pre-wrap break-words">{msg.text}</p>
-        </div>
+        )}
       </div>
-    );
-  }
+    </div>
+  );
 }
