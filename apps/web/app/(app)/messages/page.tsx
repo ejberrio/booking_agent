@@ -47,7 +47,7 @@ function MessagesContent() {
   if (!data.available) {
     return (
       <div className="mx-auto max-w-2xl space-y-3">
-        <h1 className="text-2xl font-semibold">{t.title}</h1>
+        <h1 className="text-2xl font-bold">{t.title}</h1>
         <Card className="space-y-3">
           <CardDescription>{t.unavailable}</CardDescription>
           <Link href="/onboarding"><Button>{t.connect}</Button></Link>
@@ -60,7 +60,7 @@ function MessagesContent() {
     <div className="space-y-4">
       <div>
         <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-semibold">{t.title}</h1>
+          <h1 className="text-2xl font-bold">{t.title}</h1>
           {data.unread > 0 && <Badge>{t.unread(data.unread)}</Badge>}
         </div>
         <p className="text-sm text-muted-foreground">{t.intro}</p>

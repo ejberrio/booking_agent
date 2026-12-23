@@ -815,7 +815,7 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-xl space-y-4">
-      <h1 className="text-2xl font-semibold">{t.title}</h1>
+      <h1 className="text-2xl font-bold">{t.title}</h1>
 
       <AccountCard />
 

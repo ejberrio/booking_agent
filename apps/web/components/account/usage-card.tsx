@@ -17,7 +17,7 @@ export function UsageCard() {
     day: "numeric",
     month: "long",
   });
-  const bar = chat.exhausted ? "bg-red-500" : chat.warning ? "bg-amber-500" : "bg-primary";
+  const bar = chat.exhausted ? "bg-danger" : chat.warning ? "bg-highlight" : "bg-primary";
   return (
     <Card className="space-y-2">
       <CardTitle>{t.title}</CardTitle>

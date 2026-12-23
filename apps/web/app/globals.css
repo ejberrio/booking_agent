@@ -7,44 +7,55 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  /* Rediseño #195 (Figma "StayLever — Rediseño visual"): cálido de hotelería.
-     Arena + café oscuro, azul del logo como principal y terracota como acento. */
-  --background: #fbf8f3;
-  --foreground: #241f1a;
+  /* Panel del anfitrión (feature 059): la misma identidad de las páginas públicas, sin la
+     cuerda. Blanco, tinta verde oscura, verde como principal y amarillo SOLO para lo que pide
+     atención. `--accent` es el ámbar legible como texto; el amarillo de fondo es `--highlight`. */
+  --background: #ffffff;
+  --foreground: #10271f;
+  --title: #0b6b4f;
   --card: #ffffff;
-  --primary: #1d4ed8;
+  --primary: #0b6b4f;
   --primary-foreground: #ffffff;
-  --primary-subtle: #dbeafe;
-  --muted: #f5efe6;
-  --muted-foreground: #7a6a58;
-  --border: #eae0d2;
-  --accent: #c2603a;
-  --accent-subtle: #fbe6da;
-  --success: #276749;
-  --success-subtle: #ddf2e6;
+  --primary-subtle: #e3f0ea;
+  --muted: #f0f5f2;
+  --muted-foreground: #4b6058;
+  --border: #d3dfd9;
+  --field: #7d9389;
+  --accent: #835300;
+  --accent-subtle: #fff5cc;
+  --highlight: #ffd21f;
+  --highlight-foreground: #10271f;
+  --success: #17703a;
+  --success-subtle: #ddf2e3;
   --danger: #b42318;
+  --danger-foreground: #ffffff;
   --danger-subtle: #fde2e0;
-  --card-shadow: 0 2px 8px rgb(92 69 46 / 0.08), 0 8px 24px -4px rgb(92 69 46 / 0.06);
+  --card-shadow: 0 0 #0000;
   color-scheme: light;
 }
 
 .dark {
-  --background: #1a1613;
-  --foreground: #fbf8f3;
-  --card: #241f1a;
-  --primary: #3b82f6;
-  --primary-foreground: #ffffff;
-  --primary-subtle: #172554;
-  --muted: #2e2721;
-  --muted-foreground: #d9cbb8;
-  --border: #3a322a;
-  --accent: #e89a72;
-  --accent-subtle: #3a2519;
-  --success: #5fc38e;
-  --success-subtle: #13301f;
-  --danger: #f08a82;
-  --danger-subtle: #3b1512;
-  --card-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+  --background: #0d1d17;
+  --foreground: #eef6f2;
+  --title: #8fe0bd;
+  --card: #12261d;
+  --primary: #8fe0bd;
+  --primary-foreground: #0b2119;
+  --primary-subtle: #1d3a2e;
+  --muted: #1a3026;
+  --muted-foreground: #b2c8be;
+  --border: #2d483b;
+  --field: #6d8a7d;
+  --accent: #f6cf4a;
+  --accent-subtle: #362f12;
+  --highlight: #ffd21f;
+  --highlight-foreground: #10271f;
+  --success: #7fd89a;
+  --success-subtle: #17391f;
+  --danger: #ff9d92;
+  --danger-foreground: #2a0b07;
+  --danger-subtle: #451b16;
+  --card-shadow: 0 0 #0000;
   color-scheme: dark;
 }
 
@@ -60,25 +71,26 @@
   --color-border: var(--border);
   --color-accent: var(--accent);
   --color-accent-subtle: var(--accent-subtle);
+  --color-title: var(--title);
+  --color-field: var(--field);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+  --color-danger-foreground: var(--danger-foreground);
   --color-success: var(--success);
   --color-success-subtle: var(--success-subtle);
   --color-danger: var(--danger);
   --color-danger-subtle: var(--danger-subtle);
   --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-heading), Georgia, serif;
+  --font-display: var(--font-heading), ui-sans-serif, system-ui, sans-serif;
+  /* Cartel de precio: solo para precios grandes, nunca en títulos ni etiquetas. */
+  --font-price: "Ranchers", var(--font-body), sans-serif;
   --shadow-card: var(--card-shadow);
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.625rem;
 }
 
-/* Respaldo mientras cargan las fuentes de app/fonts (layout.tsx): mismas métricas que
-   generaba next/font/google, para que el texto no salte al cambiar de fuente. */
-@font-face {
-  font-family: "Fraunces Fallback";
-  src: local("Times New Roman");
-  ascent-override: 84.71%;
-  descent-override: 22.09%;
-  line-gap-override: 0%;
-  size-adjust: 115.45%;
-}
+/* Respaldo mientras cargan las fuentes de app/fonts, para que el texto no salte. Onest y
+   Ranchers se declaran en public.css. */
 @font-face {
   font-family: "Nunito Sans Fallback";
   src: local("Arial");
@@ -89,11 +101,28 @@
 }
 
 @layer base {
-  /* Títulos de página y sección en Fraunces (serif cálida); el resto en Nunito Sans. */
+  /* Un borde sin color explícito usa el del tema (Tailwind 4 usaría el color del texto). */
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
   h1,
   h2 {
-    font-family: var(--font-display);
-    letter-spacing: -0.01em;
+    font-family: var(--font-sans);
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  h1 {
+    color: var(--title);
+  }
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--highlight);
+    color: var(--highlight-foreground);
   }
 }
 
@@ -101,4 +130,16 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  accent-color: var(--primary);
+  caret-color: var(--primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }

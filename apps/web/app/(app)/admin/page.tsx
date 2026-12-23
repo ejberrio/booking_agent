@@ -26,7 +26,7 @@ export default function AdminPage() {
   }
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <h1 className="text-2xl font-semibold">{m.admin.title}</h1>
+      <h1 className="text-2xl font-bold">{m.admin.title}</h1>
       <InvitesCard />
       <AccountsCard />
       <UsageAdminCard />

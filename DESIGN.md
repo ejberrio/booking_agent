@@ -1,7 +1,7 @@
 # Diseño: "La cuerda" (páginas públicas)
 
-Vigente en /welcome, acceso y registro, páginas legales y /unsubscribe. El panel del anfitrión
-conserva por ahora el diseño #195 (tokens en `apps/web/app/globals.css`).
+Vigente en /welcome, acceso y registro, páginas legales y /unsubscribe. El panel usa la misma
+identidad en versión de trabajo: ver "Panel del anfitrión" abajo.
 
 - **Idea**: la semana cuelga de una cuerda; cada noche es un cartel con su precio.
 - **Dónde vive**: `apps/web/app/public.css`, todo bajo la clase `.pub` (la ponen `SiteShell` y `AuthShell`).
@@ -14,3 +14,20 @@ conserva por ahora el diseño #195 (tokens en `apps/web/app/globals.css`).
   su precio. Con `prefers-reduced-motion` se muestra directo el estado final.
 - **Componentes**: `components/site/rope.tsx` (Rope, Cord, Price, ExampleWeek), `report-hero.tsx`,
   `components/auth/auth-shell.tsx` (AuthShell, Field con etiqueta visible).
+
+# Panel del anfitrión (feature 059)
+
+- **Idea**: la identidad de la portada sin la cuerda ni movimiento. Pantalla de trabajo diario: leer rápido.
+- **Dónde vive**: tokens en `apps/web/app/globals.css` (`:root` y `.dark`); componentes en `components/ui`.
+- **Color**: blanco, tinta `#10271f`, verde `#0b6b4f` (título de página, acción principal, selección).
+  Amarillo `--highlight` `#ffd21f`, siempre con tinta oscura, SOLO para lo que pide atención: noches con
+  evento de importancia alta, mensajes sin leer, conexión perdida. Como texto se usa el ámbar `--accent`.
+- **Claro por defecto** aunque el dispositivo esté en oscuro; el oscuro se elige con el botón del menú.
+- **Letra**: Onest en todo (títulos 700). `font-price` (Ranchers) solo en precios grandes. Nunito Sans
+  queda de respaldo para nombres en cirílico o vietnamita.
+- **Formas**: radio de 6 a 10 px, borde de 1 px, sin sombras (salvo diálogos y botón flotante). Las listas
+  se separan con líneas, no con una caja por fila; una tarjeta no va dentro de otra.
+- **Dashboard**: avisos → noches por revisar (`SuggestionTickets`) → cifras del mes en una franja
+  (`KpiStrip`) → calendario con llegadas y canales al lado.
+- **Menú**: columna fija en computador; en celular, barra superior con el botón "Menú".
+- **Badge**: `default` va con borde y fondo blanco para distinguirse de `success` (verde claro).

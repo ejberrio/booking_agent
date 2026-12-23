@@ -10,7 +10,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <ChatProvider>
       <div className="min-h-screen">
         <Sidebar />
-        <main className="px-4 pb-6 pt-16 md:ml-56 md:px-8 md:pt-6">
+        <main className="px-4 pb-24 pt-5 md:ml-60 md:px-8 md:pb-10 md:pt-8">
           <ConnectionBanner />
           {children}
         </main>

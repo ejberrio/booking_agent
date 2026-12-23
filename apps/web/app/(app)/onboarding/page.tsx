@@ -110,7 +110,7 @@ export default function ConnectPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold">{t.title}</h1>
+        <h1 className="text-2xl font-bold">{t.title}</h1>
         <p className="text-sm text-muted-foreground">{t.intro}</p>
       </div>
       {c.sandbox && <p className="rounded-md bg-accent-subtle p-2 text-xs text-accent">{t.sandbox}</p>}

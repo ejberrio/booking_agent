@@ -21,8 +21,10 @@ export function Providers({
       }),
   );
 
+  // Claro por defecto aunque el dispositivo esté en oscuro (como las páginas públicas);
+  // quien ya eligió un tema con el botón lo conserva.
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+    <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
       <I18nProvider initialLang={initialLang}>
         <QueryClientProvider client={client}>
           {children}
