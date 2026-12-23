@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { PanelSection } from "@/components/calendar/panel-section";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { PriceChange } from "@/components/ui/price-change";
 import { api } from "@/lib/api";
-import { formatCOP } from "@/lib/format";
+import { shortDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { trServer } from "@/lib/i18n/server-messages";
 import type { AvailabilityAction, AvailabilityPreview, ChangePreview } from "@/lib/types";
@@ -122,15 +122,12 @@ export function RangeEditor({ unitTypeId, selection, onApplied }: Props) {
   }
 
   return (
-    <Card>
-      <Label>{m.calendar.editRange}</Label>
-      <p className="mb-2 mt-1 text-xs text-muted-foreground">
-        {selection ? `${selection.from} → ${selection.to}` : m.calendar.selectDays}
-      </p>
-
+    <PanelSection title={m.calendar.newPrice}>
       <div className="flex gap-2">
         <Input
           type="number"
+          inputMode="numeric"
+          aria-label={m.calendar.newPrice}
           placeholder={m.calendar.pricePlaceholder}
           value={price}
           onChange={(e) => setPrice(e.target.value)}
@@ -141,17 +138,17 @@ export function RangeEditor({ unitTypeId, selection, onApplied }: Props) {
         </Button>
       </div>
 
-      <p className="mb-1 mt-4 text-xs font-medium">{m.calendar.availability}</p>
+      <h3 className="pt-2 text-sm font-bold">{m.calendar.availability}</h3>
       <div className="flex gap-2">
         <Button
-          className="bg-muted text-foreground"
+          variant="secondary"
           onClick={() => doAvailPreview("block")}
           disabled={!selection || busy}
         >
           {m.calendar.block}
         </Button>
         <Button
-          className="bg-muted text-foreground"
+          variant="secondary"
           onClick={() => doAvailPreview("open")}
           disabled={!selection || busy}
         >
@@ -163,19 +160,19 @@ export function RangeEditor({ unitTypeId, selection, onApplied }: Props) {
       <Dialog open={preview !== null} onClose={() => setPreview(null)}>
         {preview && (
           <div>
-            <h3 className="text-sm font-semibold">{m.calendar.pricePreviewTitle}</h3>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <h3 className="text-base font-bold">{m.calendar.pricePreviewTitle}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
               {m.calendar.pricePreviewSummary(preview.valid_count, preview.invalid_count)}
             </p>
-            <div className="mt-3 max-h-64 space-y-1 overflow-y-auto text-xs">
+            <div className="mt-3 max-h-64 divide-y divide-border overflow-y-auto text-sm">
               {preview.items.map((it) => (
                 <div
                   key={it.date}
-                  className="flex items-center justify-between rounded-md border border-border px-2 py-1"
+                  className="flex flex-wrap items-center justify-between gap-x-3 py-2"
                 >
-                  <span>{it.date}</span>
+                  <span>{shortDate(it.date)}</span>
                   <span className={it.valid ? "" : "text-danger"}>
-                    {formatCOP(it.old_price)} → {formatCOP(it.new_price)}
+                    <PriceChange from={it.old_price} to={it.new_price} />
                     {it.valid ? "" : m.calendar.invalid}
                   </span>
                 </div>
@@ -183,7 +180,7 @@ export function RangeEditor({ unitTypeId, selection, onApplied }: Props) {
             </div>
             <div className="mt-4 flex justify-end gap-2">
               <Button
-                className="bg-muted text-foreground"
+                variant="secondary"
                 onClick={() => setPreview(null)}
                 disabled={busy}
               >
@@ -201,23 +198,23 @@ export function RangeEditor({ unitTypeId, selection, onApplied }: Props) {
       <Dialog open={availPreview !== null} onClose={() => setAvailPreview(null)}>
         {availPreview && (
           <div>
-            <h3 className="text-sm font-semibold">
+            <h3 className="text-base font-bold">
               {availAction === "block"
                 ? m.calendar.blockAvailabilityTitle
                 : m.calendar.openAvailabilityTitle}
             </h3>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-sm text-muted-foreground">
               {availAction === "block"
                 ? m.calendar.blockSummary(availPreview.affected_count, availPreview.skipped_count)
                 : m.calendar.openSummary(availPreview.affected_count, availPreview.skipped_count)}
             </p>
-            <div className="mt-3 max-h-64 space-y-1 overflow-y-auto text-xs">
+            <div className="mt-3 max-h-64 divide-y divide-border overflow-y-auto text-sm">
               {availPreview.items.map((it) => (
                 <div
                   key={it.date}
-                  className="flex items-center justify-between rounded-md border border-border px-2 py-1"
+                  className="flex flex-wrap items-center justify-between gap-x-3 py-2"
                 >
-                  <span>{it.date}</span>
+                  <span>{shortDate(it.date)}</span>
                   <span className={it.valid ? "" : "text-muted-foreground"}>
                     {it.valid
                       ? availAction === "block"
@@ -230,7 +227,7 @@ export function RangeEditor({ unitTypeId, selection, onApplied }: Props) {
             </div>
             <div className="mt-4 flex justify-end gap-2">
               <Button
-                className="bg-muted text-foreground"
+                variant="secondary"
                 onClick={() => setAvailPreview(null)}
                 disabled={busy}
               >
@@ -243,6 +240,6 @@ export function RangeEditor({ unitTypeId, selection, onApplied }: Props) {
           </div>
         )}
       </Dialog>
-    </Card>
+    </PanelSection>
   );
 }

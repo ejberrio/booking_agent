@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarPlus, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PriceCalendar } from "@/components/calendar/price-calendar";
 import { RangeEditor } from "@/components/calendar/range-editor";
 import { DayInfoPanel } from "@/components/calendar/day-info-panel";
@@ -12,13 +12,15 @@ import { MinStayRangeForm } from "@/components/min-stay/min-stay-card";
 import { ExtendPricesDialog } from "@/components/calendar/extend-prices-dialog";
 import { HorizonBanner } from "@/components/calendar/horizon-banner";
 import { OffersPanel } from "@/components/calendar/offers-panel";
+import { PanelSection } from "@/components/calendar/panel-section";
+import { SelectionSummary } from "@/components/calendar/selection-summary";
 import { SuggestionPanel } from "@/components/calendar/suggestion-panel";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useActiveUnit } from "@/lib/active-unit";
 import { api } from "@/lib/api";
-import { formatNumber, monthLabel, monthRange, ymd } from "@/lib/format";
+import { monthLabel, monthRange, ymd } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { NativeDeal, Suggestion } from "@/lib/types";
 import { UnitGate } from "@/components/account/unit-gate";
@@ -102,6 +104,17 @@ function CalendarPageContent() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al abrir la página
   }, []);
+  // En celular el panel queda debajo del calendario: al elegir una fecha se asoma.
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = panelRef.current;
+    if (!selection || !el || window.matchMedia("(min-width: 1024px)").matches) return;
+    const hidden = el.getBoundingClientRect().top - window.innerHeight + 260;
+    if (hidden > 0) {
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollBy({ top: hidden, behavior: calm ? "auto" : "smooth" });
+    }
+  }, [selection, isLoading]);
   const manual = useQuery({ queryKey: ["manual"], queryFn: api.manualOverview, staleTime: 5 * 60_000 });
 
   // Sugerencias vigentes (proposed y con al menos un día no pasado) por fecha.
@@ -197,36 +210,35 @@ function CalendarPageContent() {
     });
   }
 
+  const singleDay = selection !== null && selection.from === selection.to;
+  const dayBookings = singleDay ? bookingsOfNight(selection.from) : [];
+  const daySuggestions = singleDay ? (suggestionsByDate.get(selection.from) ?? []) : [];
+  const dayInfo = selection && (
+    <DayInfoPanel
+      unitTypeId={unitTypeId}
+      selection={selection}
+      bookings={dayBookings}
+      notes={notesCovering(selection.from, selection.to)}
+      canMessage={manual.data?.channel_mode === "connected"}
+    />
+  );
+
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="mx-auto max-w-6xl space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{m.calendar.title}</h1>
-        <div className="flex w-full items-center gap-1.5 sm:w-auto sm:gap-2">
-          <Button
-            className="bg-muted text-foreground"
-            onClick={() => setExtendOpen(true)}
-            title={m.extension.title}
-          >
-            <CalendarPlus size={16} />
-            <span className="ml-1 hidden lg:inline">{m.extension.extendCta}</span>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => setExtendOpen(true)}>
+            <CalendarPlus size={16} aria-hidden /> {m.extension.extendCta}
           </Button>
           <Button
-            className="bg-muted text-foreground"
+            variant="secondary"
             onClick={() => syncNow.mutate()}
             disabled={syncNow.isPending}
             title={m.calendar.syncTitle}
           >
-            <RefreshCw size={16} className={syncNow.isPending ? "animate-spin" : ""} />
-            <span className="ml-1 hidden sm:inline">{m.calendar.sync}</span>
-          </Button>
-          <Button className="bg-muted text-foreground" onClick={() => move(-1)}>
-            <ChevronLeft size={16} />
-          </Button>
-          <span className="min-w-0 flex-1 text-center text-sm sm:w-36 sm:flex-none">
-            {monthLabel(ym.year, ym.month)}
-          </span>
-          <Button className="bg-muted text-foreground" onClick={() => move(1)}>
-            <ChevronRight size={16} />
+            <RefreshCw size={16} className={syncNow.isPending ? "animate-spin" : ""} aria-hidden />
+            {m.calendar.sync}
           </Button>
         </div>
       </div>
@@ -242,18 +254,39 @@ function CalendarPageContent() {
         />
       )}
 
-      {isError ? (
-        <Card>
-          <p className="text-sm text-danger">{m.calendar.loadError}</p>
-          <Button className="mt-2" onClick={() => refetch()}>
-            {m.common.retry}
-          </Button>
-        </Card>
-      ) : isLoading ? (
-        <Skeleton className="h-80 w-full" />
-      ) : (
-        <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
-          <Card>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_23rem]">
+        <Card className="p-3 sm:p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <Button
+              variant="ghost"
+              className="h-10 w-10 px-0"
+              aria-label={m.calendar.prevMonth}
+              onClick={() => move(-1)}
+            >
+              <ChevronLeft size={20} aria-hidden />
+            </Button>
+            <h2 className="text-lg font-bold" aria-live="polite">
+              {monthLabel(ym.year, ym.month)}
+            </h2>
+            <Button
+              variant="ghost"
+              className="h-10 w-10 px-0"
+              aria-label={m.calendar.nextMonth}
+              onClick={() => move(1)}
+            >
+              <ChevronRight size={20} aria-hidden />
+            </Button>
+          </div>
+          {isError ? (
+            <>
+              <p className="text-sm text-danger">{m.calendar.loadError}</p>
+              <Button className="mt-2" onClick={() => refetch()}>
+                {m.common.retry}
+              </Button>
+            </>
+          ) : isLoading ? (
+            <Skeleton className="h-80 w-full sm:h-[30rem]" />
+          ) : (
             <PriceCalendar
               year={ym.year}
               month={ym.month}
@@ -265,56 +298,45 @@ function CalendarPageContent() {
               noteDates={noteDates}
               bookedDates={bookedDates}
             />
-          </Card>
-          <div className="space-y-4">
-            {selection &&
-              selection.from === selection.to &&
-              suggestionsByDate.has(selection.from) && (
-                <SuggestionPanel
-                  date={selection.from}
-                  suggestions={suggestionsByDate.get(selection.from) ?? []}
-                />
+          )}
+        </Card>
+
+        {/* Un solo panel para lo elegido, con lo más usado arriba. */}
+        {!isLoading && !isError && (
+          <div ref={panelRef} className="scroll-mt-20 md:scroll-mt-4">
+            <Card className="divide-y divide-border p-0">
+              {selection ? (
+                <>
+                  <SelectionSummary
+                    selection={selection}
+                    days={(data ?? []).filter((d) => d.date >= selection.from && d.date <= selection.to)}
+                    isBooked={(d) => bookedDates.has(d)}
+                    channelPrices={channelPrices}
+                  />
+                  {daySuggestions.length > 0 && (
+                    <SuggestionPanel date={selection.from} suggestions={daySuggestions} />
+                  )}
+                  {dayBookings.length > 0 && dayInfo}
+                  <RangeEditor unitTypeId={unitTypeId} selection={selection} onApplied={() => refetch()} />
+                  <DirectBookingForm unitTypeId={unitTypeId} selection={selection} />
+                  <MinStayRangeForm unitTypeId={unitTypeId} selection={selection} />
+                  {singleDay && (
+                    <OffersPanel
+                      promotions={promosOfDay(selection.from)}
+                      deals={dealsOfDay(selection.from)}
+                    />
+                  )}
+                  {dayBookings.length === 0 && dayInfo}
+                </>
+              ) : (
+                <PanelSection title={m.calendar.selectTitle}>
+                  <p className="text-sm text-muted-foreground">{m.calendar.selectHint}</p>
+                </PanelSection>
               )}
-            {selection && selection.from === selection.to && (
-              <OffersPanel
-                date={selection.from}
-                promotions={promosOfDay(selection.from)}
-                deals={dealsOfDay(selection.from)}
-              />
-            )}
-            {selection && (
-              <DayInfoPanel
-                unitTypeId={unitTypeId}
-                selection={selection}
-                bookings={
-                  selection.from === selection.to ? bookingsOfNight(selection.from) : []
-                }
-                notes={notesCovering(selection.from, selection.to)}
-                canMessage={manual.data?.channel_mode === "connected"}
-              />
-            )}
-            {selection && <DirectBookingForm unitTypeId={unitTypeId} selection={selection} />}
-            {selection && <MinStayRangeForm unitTypeId={unitTypeId} selection={selection} />}
-            <RangeEditor unitTypeId={unitTypeId} selection={selection} onApplied={() => refetch()} />
-            {channelPrices && (
-              <Card>
-                <p className="text-xs font-medium">{m.calendar.channelPrice} · {selection?.from}</p>
-                <ul className="mt-1 space-y-1 text-xs text-muted-foreground">
-                  {channelPrices.map((c) => (
-                    <li key={c.name}>
-                      {c.name}: <strong className="text-foreground">{formatNumber(c.value)} COP</strong>
-                      {c.note && <span>{c.note}</span>}
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-1 text-[10px] text-muted-foreground">
-                  {m.calendar.airbnbCurrencyNote}
-                </p>
-              </Card>
-            )}
+            </Card>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

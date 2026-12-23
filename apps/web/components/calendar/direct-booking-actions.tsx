@@ -106,8 +106,8 @@ export function DirectBookingActions({ booking }: { booking: BookingView }) {
         )}
       </p>
       <div className="flex gap-1">
-        <Button variant="ghost" className="h-7 px-2 text-xs" onClick={() => setMode("edit")}>{t.edit}</Button>
-        <Button variant="ghost" className="h-7 px-2 text-xs text-danger" onClick={() => setMode("cancel")}>
+        <Button variant="ghost" className="h-9 px-2" onClick={() => setMode("edit")}>{t.edit}</Button>
+        <Button variant="ghost" className="h-9 px-2 text-danger" onClick={() => setMode("cancel")}>
           {t.cancel}
         </Button>
       </div>

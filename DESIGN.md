@@ -31,3 +31,15 @@ identidad en versión de trabajo: ver "Panel del anfitrión" abajo.
   (`KpiStrip`) → calendario con llegadas y canales al lado.
 - **Menú**: columna fija en computador; en celular, barra superior con el botón "Menú".
 - **Badge**: `default` va con borde y fondo blanco para distinguirse de `success` (verde claro).
+
+## Calendario y Sugerencias (060)
+
+- **Noches:** `bg-booked` (reservada), `bg-blocked` (rayado) y mezcla de `--primary` hasta 24 %
+  para las libres, según el precio. Un fondo, un significado.
+- **Amarillo:** número del día solo si la noche es vendible y tiene sugerencia pendiente;
+  encabezado de bloque solo con evento de importancia alta. Las bajadas usan insignia neutra.
+- **Panel del día:** una tarjeta con tramos (`PanelSection`) separados por líneas; no se anidan
+  tarjetas.
+- **Cambio de precio:** `PriceChange` en todos los "antes y después".
+- El calendario se adapta al ancho de su contenedor (`@container`), porque también vive en el
+  Dashboard.

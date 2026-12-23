@@ -1,14 +1,15 @@
 "use client";
 
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { PriceChange } from "@/components/ui/price-change";
 import { Rationale } from "@/components/suggestions/rationale";
 import { formatCOP, pctChange, shortDate, shortRange } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { SuggestionBlock as Block } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 interface Props {
   block: Block;
@@ -21,7 +22,7 @@ interface Props {
 
 const DIRECTION = {
   up: { label: "dirUp", variant: "success" },
-  down: { label: "dirDown", variant: "warning" },
+  down: { label: "dirDown", variant: "muted" },
   mixed: { label: "dirMixed", variant: "muted" },
 } as const;
 
@@ -67,114 +68,140 @@ function Check({
       ref={ref}
       type="checkbox"
       aria-label={label}
-      className="h-4 w-4 shrink-0 accent-[var(--primary)]"
+      className="h-5 w-5 shrink-0"
       checked={checked}
       onChange={(e) => onChange(e.target.checked)}
     />
   );
 }
 
-/** Bloque por evento o periodo (feature 019): se marca entero o por sugerencia. */
+/** "$ 460.000", o "$ 420.000 – $ 460.000" cuando las noches no comparten precio. */
+function priceSpan(prices: (string | null)[]): string | null {
+  const n = prices.flatMap((p) => (p ? [Number(p)] : []));
+  if (!n.length) return null;
+  const lo = Math.min(...n);
+  const hi = Math.max(...n);
+  return lo === hi ? formatCOP(lo) : `${formatCOP(lo)} – ${formatCOP(hi)}`;
+}
+
+/** Bloque por evento o periodo (feature 019): se marca entero o por sugerencia.
+ *  Encabezado amarillo solo si trae un evento de importancia alta (como en el Dashboard). */
 export function SuggestionBlock({ block, selected, onToggle, onApplyOne, onRejectOne, busy }: Props) {
-  const { m } = useI18n();
+  const { m, lang } = useI18n();
   const t = m.suggestions;
   const title = useBlockTitle()(block);
   const [open, setOpen] = useState(false);
   const marked = block.suggestion_ids.filter((id) => selected.has(id)).length;
   const all = marked === block.suggestion_ids.length;
   const dir = DIRECTION[block.direction];
-  const nights = block.nights.length;
+  const hot = block.suggestions.some((s) => s.rationale?.event_relevance === "high");
+  const suggested = priceSpan(block.nights.map((n) => n.suggested_price));
+  const current = priceSpan(block.nights.map((n) => n.current_price));
+  // El porcentaje solo se muestra si es el mismo para todas las noches del bloque.
+  const pcts = new Set(block.nights.map((n) => pctChange(n.current_price, n.suggested_price)));
+  const pct = pcts.size === 1 ? [...pcts][0] : "";
 
   return (
-    <Card className="space-y-2">
-      <div className="flex items-start gap-3">
-        <Check
-          checked={all}
-          partial={marked > 0}
-          onChange={(v) => onToggle(block.suggestion_ids, v)}
-          label={t.selectBlock(title)}
-        />
+    <article
+      className={cn(
+        "overflow-hidden rounded-xl border-[1.5px] bg-card",
+        hot ? "border-highlight" : marked > 0 ? "border-primary" : "border-border",
+      )}
+    >
+      <div
+        className={cn(
+          "flex items-stretch",
+          hot && "bg-highlight text-highlight-foreground [accent-color:var(--highlight-foreground)]",
+        )}
+      >
+        <label className="flex cursor-pointer items-start py-5 pl-4 pr-3 sm:pl-5">
+          <Check
+            checked={all}
+            partial={marked > 0}
+            onChange={(v) => onToggle(block.suggestion_ids, v)}
+            label={t.selectBlock(title)}
+          />
+        </label>
         <button
           type="button"
-          className="flex min-w-0 flex-1 items-start justify-between gap-2 text-left"
+          aria-expanded={open}
+          className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 py-4 pr-4 text-left sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:pr-5"
           onClick={() => setOpen((o) => !o)}
         >
           <span className="min-w-0">
-            <span className="block truncate text-sm font-medium">
-              {title} · {shortRange(block.date_from, block.date_to)}
-            </span>
-            <span className="block text-xs text-muted-foreground">
-              {m.common.nights(nights)} ·{" "}
-              {block.nights
-                .slice(0, 3)
-                .map((n) => `${shortDate(n.date)} ${formatCOP(n.suggested_price)}`)
-                .join(" · ")}
-              {nights > 3 ? " …" : ""}
+            <span className="block text-base font-bold leading-snug">{title}</span>
+            <span className={cn("block text-sm", !hot && "text-muted-foreground")}>
+              {shortRange(block.date_from, block.date_to, lang)} · {m.common.nights(block.nights.length)}
             </span>
           </span>
-          <span className="flex shrink-0 items-center gap-1">
-            <Badge variant={dir.variant}>{t[dir.label]}</Badge>
-            {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+          <span className="col-span-2 row-start-2 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:text-right">
+            <span className={cn("block font-price text-2xl leading-none tabular-nums", !suggested?.includes("–") && "sm:text-3xl")}>{suggested}</span>
+            <span
+              className={cn(
+                "mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm sm:justify-end",
+                !hot && "text-muted-foreground",
+              )}
+            >
+              {current && <span className="tabular-nums">{t.now(current)}</span>}
+              <Badge
+                variant={dir.variant}
+                className={cn("gap-1", hot && "border-current bg-transparent text-current")}
+              >
+                {block.direction === "up" && <ArrowUp size={12} strokeWidth={3} aria-hidden />}
+                {block.direction === "down" && <ArrowDown size={12} strokeWidth={3} aria-hidden />}
+                {t[dir.label]} {pct}
+              </Badge>
+            </span>
           </span>
+          <ChevronDown
+            size={20}
+            aria-hidden
+            className={cn("col-start-2 row-start-1 mt-0.5 transition-transform sm:col-start-3", open && "rotate-180")}
+          />
         </button>
       </div>
 
       {open && (
-        <div className="space-y-3 border-t border-border pt-2">
+        <div className="divide-y divide-border border-t border-border px-4 sm:px-5">
           {block.suggestions.map((s) => {
             const mine = block.nights.filter((n) => n.suggestion_id === s.id);
-            const first = mine[0];
+            const pctsMine = new Set(mine.map((n) => pctChange(n.current_price, n.suggested_price)));
             return (
-              <div key={s.id} className="space-y-1.5">
-                <div className="flex items-start gap-3">
-                  <Check
-                    checked={selected.has(s.id)}
-                    onChange={(v) => onToggle([s.id], v)}
-                    label={t.selectSuggestion(shortRange(s.date_from, s.date_to))}
-                  />
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className="text-sm">
-                      <span className="font-medium">{shortRange(s.date_from, s.date_to)}</span>{" "}
-                      <span className="text-muted-foreground">
-                        {formatCOP(first?.current_price)} →{" "}
-                      </span>
-                      <span className="font-medium">{formatCOP(s.suggested_price)}</span>{" "}
-                      <span className="text-xs text-muted-foreground">
-                        {pctChange(first?.current_price ?? null, s.suggested_price)}
-                      </span>
+              <div key={s.id} className="flex items-start gap-3 py-4">
+                <Check
+                  checked={selected.has(s.id)}
+                  onChange={(v) => onToggle([s.id], v)}
+                  label={t.selectSuggestion(shortRange(s.date_from, s.date_to))}
+                />
+                <div className="min-w-0 flex-1 space-y-2.5">
+                  <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm">
+                    <span className="font-bold">{shortRange(s.date_from, s.date_to)}</span>
+                    <PriceChange fromText={priceSpan(mine.map((n) => n.current_price))} to={s.suggested_price} />
+                    {pctsMine.size === 1 && <span className="text-muted-foreground">{[...pctsMine][0]}</span>}
+                  </p>
+                  {s.occupied_count > 0 && (
+                    <p className="text-sm text-muted-foreground">
+                      {t.occupiedNote(s.sellable_count, s.total_nights, s.occupied_count)}
                     </p>
-                    {s.previous && (
-                      <p className="rounded-md bg-sky-500/10 px-2 py-1 text-[11px] text-sky-700 dark:text-sky-300">
-                        {(s.previous.status === "applied" ? t.previousApplied : t.previousRejected)(
-                          formatCOP(s.previous.price),
-                          shortRange(s.previous.date_from, s.previous.date_to),
-                          s.previous.decided_on ? shortDate(s.previous.decided_on) : null,
-                        )}{" "}
-                        {t.previousWhy(Math.round(s.previous.threshold_pct))}
-                      </p>
-                    )}
-                    {s.occupied_count > 0 && (
-                      <p className="text-[11px] text-accent">
-                        {t.occupiedNote(s.sellable_count, s.total_nights, s.occupied_count)}
-                      </p>
-                    )}
-                    <Rationale rationale={s.rationale} />
-                    <div className="flex gap-2 pt-0.5">
-                      <Button
-                        className="h-7 px-2 text-xs"
-                        onClick={() => onApplyOne(s.id)}
-                        disabled={busy}
-                      >
-                        {t.applyOnlyThis}
-                      </Button>
-                      <Button
-                        className="h-7 bg-muted px-2 text-xs text-foreground"
-                        onClick={() => onRejectOne(s.id)}
-                        disabled={busy}
-                      >
-                        {t.reject}
-                      </Button>
-                    </div>
+                  )}
+                  <Rationale rationale={s.rationale} />
+                  {s.previous && (
+                    <p className="rounded-md bg-muted px-3 py-2 text-sm">
+                      {(s.previous.status === "applied" ? t.previousApplied : t.previousRejected)(
+                        formatCOP(s.previous.price),
+                        shortRange(s.previous.date_from, s.previous.date_to),
+                        s.previous.decided_on ? shortDate(s.previous.decided_on) : null,
+                      )}{" "}
+                      {t.previousWhy(Math.round(s.previous.threshold_pct))}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <Button onClick={() => onApplyOne(s.id)} disabled={busy}>
+                      {t.applyOnlyThis}
+                    </Button>
+                    <Button variant="secondary" onClick={() => onRejectOne(s.id)} disabled={busy}>
+                      {t.reject}
+                    </Button>
                   </div>
                 </div>
               </div>
@@ -182,6 +209,6 @@ export function SuggestionBlock({ block, selected, onToggle, onApplyOne, onRejec
           })}
         </div>
       )}
-    </Card>
+    </article>
   );
 }

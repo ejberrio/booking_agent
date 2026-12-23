@@ -25,6 +25,11 @@
   --accent-subtle: #fff5cc;
   --highlight: #ffd21f;
   --highlight-foreground: #10271f;
+  /* Noches del calendario: reservada = verde sólido, bloqueada = rayado gris. */
+  --booked: #0b6b4f;
+  --booked-foreground: #ffffff;
+  --blocked: #e3e8e5;
+  --blocked-stripe: #cbd4cf;
   --success: #17703a;
   --success-subtle: #ddf2e3;
   --danger: #b42318;
@@ -50,6 +55,10 @@
   --accent-subtle: #362f12;
   --highlight: #ffd21f;
   --highlight-foreground: #10271f;
+  --booked: #23795c;
+  --booked-foreground: #ffffff;
+  --blocked: #232c28;
+  --blocked-stripe: #37433d;
   --success: #7fd89a;
   --success-subtle: #17391f;
   --danger: #ff9d92;
@@ -75,6 +84,8 @@
   --color-field: var(--field);
   --color-highlight: var(--highlight);
   --color-highlight-foreground: var(--highlight-foreground);
+  --color-booked: var(--booked);
+  --color-booked-foreground: var(--booked-foreground);
   --color-danger-foreground: var(--danger-foreground);
   --color-success: var(--success);
   --color-success-subtle: var(--success-subtle);
@@ -132,6 +143,15 @@ body {
   font-family: var(--font-sans);
   accent-color: var(--primary);
   caret-color: var(--primary);
+}
+
+/* Noche bloqueada: el rayado la distingue sin depender del color. */
+@utility bg-blocked {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--blocked) 0 5px,
+    var(--blocked-stripe) 5px 7px
+  );
 }
 
 @media (prefers-reduced-motion: reduce) {

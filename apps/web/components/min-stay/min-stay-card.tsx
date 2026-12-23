@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { PanelSection } from "@/components/calendar/panel-section";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -131,17 +132,16 @@ export function MinStayRangeForm({ unitTypeId, selection }: {
     apply.mutate();
   };
   return (
-    <Card className="space-y-2">
-      <div>
-        <p className="text-sm font-semibold">{t.range}</p>
-        <p className="text-xs text-muted-foreground">{t.rangeHint}</p>
+    <PanelSection title={t.range}>
+      <div className="space-y-1 text-sm">
+        <p>{t.current(currentTxt)}</p>
+        <p className="text-muted-foreground">{t.rangeHint}</p>
       </div>
-      <p className="text-xs">{t.current(currentTxt)}</p>
       <div className="flex items-end gap-2">
         <Input inputMode="numeric" className="w-24" value={value} onChange={(e) => setValue(digits(e.target.value))}
           placeholder="1" aria-label={t.range} />
-        <Button onClick={submit} disabled={apply.isPending || !value}>{t.apply}</Button>
+        <Button variant="secondary" onClick={submit} disabled={apply.isPending || !value}>{t.apply}</Button>
       </div>
-    </Card>
+    </PanelSection>
   );
 }

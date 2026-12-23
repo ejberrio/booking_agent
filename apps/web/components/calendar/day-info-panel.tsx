@@ -7,9 +7,10 @@ import { BookingLinks } from "@/components/booking/booking-links";
 import { DirectBookingActions } from "@/components/calendar/direct-booking-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { PanelSection } from "@/components/calendar/panel-section";
 import type { BookingView, CalendarNote } from "@/lib/types";
 import { api } from "@/lib/api";
+import { shortRange } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 
 interface Props {
@@ -23,7 +24,7 @@ interface Props {
 /** Detalle del día/rango seleccionado (feature 016): reservas (solo lectura) y
  *  notas del host (memoria local — nunca tocan el Channel Manager). */
 export function DayInfoPanel({ unitTypeId, selection, bookings, notes, canMessage }: Props) {
-  const { m } = useI18n();
+  const { m, lang } = useI18n();
   const CHANNEL_NAMES: Record<string, string> = {
     booking: "Booking.com",
     airbnb: "Airbnb",
@@ -70,20 +71,17 @@ export function DayInfoPanel({ unitTypeId, selection, bookings, notes, canMessag
   });
 
   const singleDay = selection.from === selection.to;
-  const rangeLabel = singleDay ? selection.from : `${selection.from} → ${selection.to}`;
+  const rangeLabel = shortRange(selection.from, selection.to, lang);
 
   return (
-    <Card>
+    <>
       {singleDay && bookings.length > 0 && (
-        <div className="mb-3">
-          <p className="mb-2 text-xs font-medium">
-            {m.calendar.bookingsHeader(bookings.length)} · {selection.from}
-          </p>
-          <div className="space-y-2">
+        <PanelSection title={m.calendar.bookingsHeader(bookings.length)}>
+          <div className="space-y-4">
             {bookings.map((b) => (
-              <div key={b.id} className="space-y-0.5 rounded-md border border-border p-2 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-medium">
+              <div key={b.id} className="space-y-1 text-sm">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="min-w-0 break-words font-semibold">
                     {b.guest_name ?? <span className="text-muted-foreground">{m.calendar.noGuestName}</span>}
                   </span>
                   <Badge variant={b.source === "host" ? "default" : "muted"}>
@@ -91,9 +89,9 @@ export function DayInfoPanel({ unitTypeId, selection, bookings, notes, canMessag
                   </Badge>
                 </div>
                 <p className="text-muted-foreground">
-                  {b.check_in} → {b.check_out} · {m.common.nights(b.nights)}
+                  {shortRange(b.check_in, b.check_out, lang)} · {m.common.nights(b.nights)}
                 </p>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {m.calendar.bookingStatus[b.status] ?? b.status}
                   {b.external_ref && b.source !== "host" ? ` · ${m.calendar.ref} ${b.external_ref}` : ""}
                 </p>
@@ -107,18 +105,18 @@ export function DayInfoPanel({ unitTypeId, selection, bookings, notes, canMessag
               </div>
             ))}
           </div>
-        </div>
+        </PanelSection>
       )}
 
-      <p className="mb-2 text-xs font-medium">{m.calendar.notesHeader} · {rangeLabel}</p>
+      <PanelSection title={m.calendar.notesHeader}>
       {notes.length > 0 && (
-        <div className="mb-2 space-y-2">
+        <div className="space-y-2">
           {notes.map((n) => (
-            <div key={n.id} className="space-y-1 rounded-md border border-border p-2 text-xs">
+            <div key={n.id} className="space-y-1 rounded-md bg-muted p-3 text-sm">
               {editingId === n.id ? (
                 <>
                   <textarea
-                    className="w-full rounded-xl border border-border bg-card p-2 text-xs"
+                    className="w-full rounded-xl border border-field bg-card px-3 py-2 text-sm"
                     rows={2}
                     maxLength={500}
                     value={editText}
@@ -129,7 +127,7 @@ export function DayInfoPanel({ unitTypeId, selection, bookings, notes, canMessag
                       {m.common.save}
                     </Button>
                     <Button
-                      className="bg-muted text-foreground"
+                      variant="secondary"
                       onClick={() => setEditingId(null)}
                     >
                       {m.common.cancel}
@@ -139,12 +137,13 @@ export function DayInfoPanel({ unitTypeId, selection, bookings, notes, canMessag
               ) : (
                 <>
                   <p>{n.text}</p>
-                  <p className="text-[10px] text-muted-foreground">
-                    {n.date_from === n.date_to ? n.date_from : `${n.date_from} → ${n.date_to}`}
+                  <p className="text-xs text-muted-foreground">
+                    {shortRange(n.date_from, n.date_to, lang)}
                   </p>
                   <div className="flex gap-1">
                     <Button
-                      className="bg-transparent px-2 text-muted-foreground hover:bg-muted"
+                      variant="ghost"
+                      className="h-9 px-2"
                       onClick={() => {
                         setEditingId(n.id);
                         setEditText(n.text);
@@ -153,7 +152,8 @@ export function DayInfoPanel({ unitTypeId, selection, bookings, notes, canMessag
                       {m.common.edit}
                     </Button>
                     <Button
-                      className="bg-transparent px-2 text-muted-foreground hover:bg-muted"
+                      variant="ghost"
+                      className="h-9 px-2"
                       onClick={() => remove.mutate(n.id)}
                       disabled={remove.isPending}
                     >
@@ -167,20 +167,22 @@ export function DayInfoPanel({ unitTypeId, selection, bookings, notes, canMessag
         </div>
       )}
       <textarea
-        className="w-full rounded-xl border border-border bg-card p-2 text-xs"
+        className="w-full rounded-xl border border-field bg-card px-3 py-2 text-sm"
         rows={2}
         maxLength={500}
+        aria-label={m.calendar.notesHeader}
         placeholder={m.calendar.notePlaceholder(rangeLabel)}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
       />
       <Button
-        className="mt-2"
+        variant="secondary"
         onClick={() => create.mutate()}
         disabled={create.isPending || !draft.trim()}
       >
         {m.calendar.saveNote}
       </Button>
-    </Card>
+      </PanelSection>
+    </>
   );
 }

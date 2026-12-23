@@ -96,12 +96,12 @@ export default function SuggestionsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 pb-20">
+    <div className="mx-auto max-w-3xl space-y-4 pb-24">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">{t.title}</h1>
         <ReportEvent />
       </div>
-      <p className="text-sm text-muted-foreground">{t.intro}</p>
+      <p className="max-w-prose text-sm text-muted-foreground">{t.intro}</p>
       <OfflineBanner />
 
       {isError ? (
@@ -124,14 +124,14 @@ export default function SuggestionsPage() {
         </Card>
       ) : (
         <>
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
+          <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
             <span>
               {t.blocksCount(blocks.length)}
               {(data?.hidden_occupied ?? 0) > 0 &&
                 ` · ${t.hiddenOccupiedShort(data?.hidden_occupied ?? 0)}`}
             </span>
             {visibleSelected.length > 0 && (
-              <button type="button" className="underline" onClick={() => setSelected(new Set())}>
+              <button type="button" className="shrink-0 font-semibold text-primary underline underline-offset-2" onClick={() => setSelected(new Set())}>
                 {t.clearSelection}
               </button>
             )}
@@ -153,9 +153,9 @@ export default function SuggestionsPage() {
       )}
 
       {visibleSelected.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 px-4 py-3 backdrop-blur md:left-56">
-          <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
-            <span className="text-sm">
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card py-3 pl-4 pr-20 md:left-60 md:pl-20">
+          <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
+            <span className="text-sm font-semibold">
               {t.selectedCount(visibleSelected.length)} · {m.common.nights(selectedNights)}
             </span>
             <Button onClick={() => openPreview(visibleSelected)}>{t.preview}</Button>

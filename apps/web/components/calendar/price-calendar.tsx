@@ -1,8 +1,9 @@
 "use client";
 
+import { Percent, StickyNote, Tag } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { CalendarDay } from "@/lib/types";
-import { weekdayShortNames, ymd } from "@/lib/format";
+import { formatCOP, shortDate, weekdayShortNames, ymd } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -68,16 +69,28 @@ export function PriceCalendar({
     setDragEnd(null);
   }
 
+  const today = todayLocal();
+
   return (
-    <div className="select-none" onPointerUp={commit} onPointerLeave={commit}>
-      <div className="mb-1 grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground">
+    <div
+      // Los tamaños dependen del ancho del calendario, no del de la ventana.
+      className="@container select-none"
+      onPointerUp={commit}
+      onPointerLeave={commit}
+      onPointerCancel={() => {
+        // Un deslizamiento para bajar la página no es una selección.
+        setDragStart(null);
+        setDragEnd(null);
+      }}
+    >
+      <div className="mb-1.5 grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground @md:gap-1.5">
         {weekdays.map((w, i) => (
           <div key={i} className="truncate">
             {w}
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-1">
+      <div className="grid grid-cols-7 gap-1 @md:gap-1.5">
         {cells.map((date, i) => {
           if (!date) return <div key={i} />;
           const d = byDate.get(date);
@@ -89,82 +102,143 @@ export function PriceCalendar({
           // para días pasados) o si el canal reporta 0 unidades sin bloqueo manual.
           const reserved =
             !blocked && (bookedDates?.has(date) === true || (!!d && d.available === 0));
-          const bg = blocked
-            ? "rgba(100,116,139,0.30)" // bloqueada: gris
+          // Amarillo solo si todavía se puede vender (igual que en Sugerencias).
+          const suggested = !blocked && !reserved && suggestionDates?.has(date) === true;
+          const marks = [
+            d?.promotions.length ? MARKS.promotion : null,
+            nativeDealDates?.has(date) ? MARKS.deal : null,
+            noteDates?.has(date) ? MARKS.note : null,
+          ].filter((x) => x !== null);
+          const state = blocked
+            ? m.calendar.legendBlocked
             : reserved
-              ? "rgba(239,68,68,0.18)" // reservada: rojo suave
+              ? m.calendar.legendBooked
               : eff !== null
-              ? `color-mix(in srgb, var(--primary) ${Math.round(8 + ratio * 30)}%, transparent)`
-              : undefined;
+                ? m.calendar.stateFree
+                : m.calendar.stateNoData;
+          const label = [
+            shortDate(date, lang),
+            state,
+            eff !== null ? formatCOP(eff, lang) : null,
+            suggested ? m.calendar.legendSuggestion : null,
+            ...marks.map((k) => m.calendar[k.label]),
+          ]
+            .filter(Boolean)
+            .join(" · ");
           return (
             <button
               key={date}
+              type="button"
+              title={label}
+              aria-label={label}
+              aria-pressed={selected}
+              aria-current={date === today ? "date" : undefined}
               onPointerDown={() => {
                 setDragStart(date);
                 setDragEnd(date);
               }}
               onPointerEnter={() => dragStart && setDragEnd(date)}
-              style={bg ? { backgroundColor: bg } : undefined}
+              // Teclado (Enter o espacio): el puntero ya selecciona al soltar.
+              onClick={(e) => e.detail === 0 && onSelect(date, date)}
+              style={
+                !blocked && !reserved && eff !== null
+                  ? {
+                      backgroundColor: `color-mix(in srgb, var(--primary) ${Math.round(ratio * 24)}%, var(--card))`,
+                    }
+                  : undefined
+              }
               className={cn(
-                "flex aspect-square flex-col items-center justify-center rounded-md border p-1 text-[10px] tabular-nums sm:text-xs",
-                selected ? "border-primary ring-1 ring-primary" : "border-border",
+                "flex aspect-[3/4] min-w-0 flex-col justify-between rounded-md border p-1 text-left tabular-nums @md:aspect-square @md:p-1.5",
+                blocked
+                  ? "border-transparent bg-blocked text-muted-foreground"
+                  : reserved
+                    ? "border-transparent bg-booked text-booked-foreground"
+                    : "border-border hover:border-primary",
+                selected && "ring-2 ring-foreground ring-offset-2 ring-offset-card",
               )}
             >
-              <span className="self-start font-medium">{Number(date.slice(8))}</span>
-              <span className="font-semibold">
-                {eff !== null ? `$${Math.round(eff / 1000)}k` : "—"}
+              <span
+                className={cn(
+                  "flex h-4 min-w-[1.125rem] @md:h-[1.125rem] items-center justify-center self-start rounded px-1 text-xs",
+                  suggested
+                    ? "bg-highlight font-bold text-highlight-foreground"
+                    : date === today
+                      ? "font-bold ring-1 ring-current"
+                      : "-ml-1",
+                )}
+              >
+                {Number(date.slice(8))}
               </span>
-              <span className="flex gap-0.5">
-                {suggestionDates?.has(date) ? (
-                  <span title={m.calendar.legendSuggestion} className="h-1 w-1 rounded-full bg-violet-500" />
-                ) : null}
-                {d?.promotions.length ? (
-                  <span title={m.calendar.legendPromotion} className="h-1 w-1 rounded-full bg-amber-500" />
-                ) : null}
-                {nativeDealDates?.has(date) ? (
-                  <span title={m.calendar.legendNativeDeal} className="h-1 w-1 rounded-full bg-cyan-500" />
-                ) : null}
-                {noteDates?.has(date) ? (
-                  <span title={m.calendar.legendNote} className="h-1 w-1 rounded-full bg-lime-500" />
-                ) : null}
-                {blocked ? (
-                  <span title={m.calendar.legendBlocked} className="h-1 w-1 rounded-full bg-slate-400" />
-                ) : null}
+              <span className="self-center text-xs font-bold leading-none @md:text-sm @xl:text-[0.9375rem]">
+                {eff !== null ? (
+                  <>
+                    <span className="hidden @md:inline">$</span>
+                    {Math.round(eff / 1000)}k
+                  </>
+                ) : (
+                  "—"
+                )}
               </span>
-              {reserved ? (
-                <span title={m.calendar.legendBooked} className="mt-0.5 h-1 w-full rounded-full bg-red-500" />
-              ) : null}
+              <span className="flex h-3 items-center gap-0.5 self-center @md:gap-1">
+                {marks.map(({ Icon, label: k }) => (
+                  <Icon key={k} className="h-2.5 w-2.5 @md:h-3 @md:w-3" strokeWidth={2.5} aria-hidden />
+                ))}
+              </span>
             </button>
           );
         })}
       </div>
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1">
-          <span className="h-1.5 w-3 rounded-full bg-red-500" /> {m.calendar.legendBooked}
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="h-1.5 w-1.5 rounded-full bg-slate-400" /> {m.calendar.legendBlocked}
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" /> {m.calendar.legendPromotion}
-        </span>
+      <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
+        <LegendItem swatch="border border-field bg-card">{m.calendar.legendFree}</LegendItem>
+        <LegendItem swatch="bg-booked">{m.calendar.legendBooked}</LegendItem>
+        <LegendItem swatch="bg-blocked">{m.calendar.legendBlocked}</LegendItem>
         {suggestionDates && suggestionDates.size > 0 ? (
-          <span className="flex items-center gap-1">
-            <span className="h-1.5 w-1.5 rounded-full bg-violet-500" /> {m.calendar.legendSuggestion}
-          </span>
+          <LegendItem swatch="bg-highlight">{m.calendar.legendSuggestion}</LegendItem>
         ) : null}
+        <LegendItem mark={MARKS.promotion}>{m.calendar.legendPromotion}</LegendItem>
         {nativeDealDates && nativeDealDates.size > 0 ? (
-          <span className="flex items-center gap-1">
-            <span className="h-1.5 w-1.5 rounded-full bg-cyan-500" /> {m.calendar.legendNativeDeal}
-          </span>
+          <LegendItem mark={MARKS.deal}>{m.calendar.legendNativeDeal}</LegendItem>
         ) : null}
         {noteDates && noteDates.size > 0 ? (
-          <span className="flex items-center gap-1">
-            <span className="h-1.5 w-1.5 rounded-full bg-lime-500" /> {m.calendar.legendNote}
-          </span>
+          <LegendItem mark={MARKS.note}>{m.calendar.legendNote}</LegendItem>
         ) : null}
-        <span>{m.calendar.legendNoData}</span>
-      </div>
+        <li>{m.calendar.legendNoData}</li>
+      </ul>
     </div>
   );
+}
+
+// Marcas que no piden atención: íconos con forma propia, sin color (el amarillo es solo
+// para la sugerencia pendiente).
+const MARKS = {
+  promotion: { Icon: Tag, label: "legendPromotion" },
+  deal: { Icon: Percent, label: "legendNativeDeal" },
+  note: { Icon: StickyNote, label: "legendNote" },
+} as const;
+
+function LegendItem({
+  swatch,
+  mark,
+  children,
+}: {
+  swatch?: string;
+  mark?: (typeof MARKS)[keyof typeof MARKS];
+  children: React.ReactNode;
+}) {
+  return (
+    <li className="flex items-center gap-1.5">
+      {mark ? (
+        <mark.Icon className="h-3 w-3 text-foreground" strokeWidth={2.5} aria-hidden />
+      ) : (
+        <span className={cn("h-3.5 w-3.5 rounded-sm", swatch)} aria-hidden />
+      )}
+      {children}
+    </li>
+  );
+}
+
+/** Hoy en la zona horaria del navegador (ymd usa UTC y de noche ya sería mañana). */
+function todayLocal(): string {
+  const n = new Date();
+  return ymd(new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())));
 }

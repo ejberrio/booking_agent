@@ -29,6 +29,7 @@ const es = {
   dirUp: "sube",
   dirDown: "baja",
   dirMixed: "sube y baja",
+  now: (price: string) => `Ahora ${price}`,
   selectBlock: (title: string) => `Seleccionar ${title}`,
   selectSuggestion: (range: string) => `Seleccionar sugerencia ${range}`,
   occupiedNote: (sellable: number, total: number, occupied: number) =>
@@ -110,6 +111,7 @@ const en: Shape = {
   dirUp: "up",
   dirDown: "down",
   dirMixed: "up & down",
+  now: (price: string) => `Now ${price}`,
   selectBlock: (title: string) => `Select ${title}`,
   selectSuggestion: (range: string) => `Select suggestion ${range}`,
   occupiedNote: (sellable: number, total: number, occupied: number) =>
@@ -185,6 +187,7 @@ const pt: Shape = {
   dirUp: "sobe",
   dirDown: "desce",
   dirMixed: "sobe e desce",
+  now: (price: string) => `Agora ${price}`,
   selectBlock: (title: string) => `Selecionar ${title}`,
   selectSuggestion: (range: string) => `Selecionar sugestão ${range}`,
   occupiedNote: (sellable: number, total: number, occupied: number) =>

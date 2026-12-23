@@ -3,13 +3,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
+import { PanelSection } from "@/components/calendar/panel-section";
 import { BatchPreviewDialog } from "@/components/suggestions/batch-preview-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { PriceChange } from "@/components/ui/price-change";
 import { Rationale } from "@/components/suggestions/rationale";
 import { api } from "@/lib/api";
-import { formatCOP } from "@/lib/format";
+import { shortRange } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { Suggestion } from "@/lib/types";
 
@@ -40,38 +41,32 @@ export function SuggestionPanel({ date, suggestions }: Props) {
   const busy = reject.isPending;
 
   return (
-    <Card>
-      <p className="mb-2 text-xs font-medium">
-        {m.calendar.suggestionsHeader(suggestions.length)} · {date}
-      </p>
-      <div className="space-y-3">
+    <PanelSection
+      title={
+        <span className="rounded bg-highlight px-1.5 py-0.5 text-highlight-foreground">
+          {m.calendar.suggestionsHeader(suggestions.length)}
+        </span>
+      }
+    >
+      <div className="space-y-5">
         {suggestions.map((s) => (
-          <div key={s.id} className="space-y-1 rounded-md border border-border p-2">
-            <div className="flex items-center justify-between text-xs">
-              <span>
-                {s.current_price ? (
-                  <>
-                    <span className="text-muted-foreground">{formatCOP(s.current_price)} → </span>
-                    <strong>{formatCOP(s.suggested_price)}</strong>
-                  </>
-                ) : (
-                  <strong>{formatCOP(s.suggested_price)}</strong>
-                )}
-              </span>
+          <div key={s.id} className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <PriceChange from={s.current_price} to={s.suggested_price} />
               {s.confidence && (
                 <Badge variant="muted">{Math.round(Number(s.confidence) * 100)}%</Badge>
               )}
             </div>
-            <p className="text-[10px] text-muted-foreground">
-              {s.date_from === s.date_to ? s.date_from : `${s.date_from} → ${s.date_to}`}
+            <p className="text-xs text-muted-foreground">
+              {shortRange(s.date_from, s.date_to)}
             </p>
             <Rationale rationale={s.rationale} />
-            <div className="flex gap-2 pt-1">
+            <div className="flex flex-wrap gap-2 pt-1">
               <Button onClick={() => setPreviewIds([s.id])} disabled={busy}>
                 {m.calendar.approveApply}
               </Button>
               <Button
-                className="bg-muted text-foreground"
+                variant="secondary"
                 onClick={() => reject.mutate(s.id)}
                 disabled={busy}
               >
@@ -83,7 +78,7 @@ export function SuggestionPanel({ date, suggestions }: Props) {
       </div>
       <BatchPreviewDialog
         ids={previewIds}
-        titleOf={() => date}
+        titleOf={() => shortRange(date, date)}
         onClose={() => setPreviewIds(null)}
         onApplied={(r) => {
           if (r.failed_count > 0) toast.error(m.suggestions.resultFailed(r.failed_count));
@@ -91,6 +86,6 @@ export function SuggestionPanel({ date, suggestions }: Props) {
           refresh();
         }}
       />
-    </Card>
+    </PanelSection>
   );
 }
