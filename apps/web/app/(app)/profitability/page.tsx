@@ -1,15 +1,18 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { UnitGate } from "@/components/account/unit-gate";
 import { Kpi, KpiStrip } from "@/components/dashboard/kpi";
-import { Badge } from "@/components/ui/badge";
+import { NetChart } from "@/components/profitability/net-chart";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardTitle } from "@/components/ui/card";
+import { Card, CardDescription } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useActiveUnit } from "@/lib/active-unit";
 import { api } from "@/lib/api";
@@ -27,7 +30,6 @@ export default function ProfitabilityPage() {
   );
 }
 
-const digits = (v: string) => v.replace(/\D/g, "");
 const toNum = (v: string) => (v === "" ? null : Number(v));
 
 function ProfitabilityContent() {
@@ -70,13 +72,12 @@ function ProfitabilityContent() {
     const [y, mo] = key.split("-").map(Number);
     return monthLabel(y, mo - 1, lang);
   };
-  const max = Math.max(1, ...d.months.map((r) => Math.abs(r.net)), s.rent_monthly ?? 0);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
+    <div className="mx-auto max-w-5xl space-y-6">
       <div>
         <h1 className="text-2xl font-bold">{t.title}</h1>
-        <p className="text-sm text-muted-foreground">{t.intro}</p>
+        <p className="mt-1 max-w-prose text-sm text-muted-foreground">{t.intro}</p>
       </div>
 
       <KpiStrip className="lg:grid-cols-4">
@@ -97,82 +98,130 @@ function ProfitabilityContent() {
         />
       </KpiStrip>
 
-      <Card id="profit-settings" className="scroll-mt-20 space-y-3">
-        <div>
-          <CardTitle>{t.settingsTitle}</CardTitle>
-          <CardDescription>{t.settingsHint}</CardDescription>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {([
-            [t.rent, rent, setRent],
-            [t.fixed, fixed, setFixed],
-            [t.cleaning, cleaning, setCleaning],
-          ] as const).map(([lbl, val, set]) => (
-            <label key={lbl} className="space-y-1 text-sm">
-              <span className="font-medium">{lbl}</span>
-              <Input inputMode="numeric" value={val} onChange={(e) => set(digits(e.target.value))} />
-            </label>
-          ))}
-        </div>
-        <Button onClick={() => save.mutate()} disabled={save.isPending}>{t.save}</Button>
-      </Card>
+      <Card className="space-y-4 @container">
+        <h2 className="text-lg font-bold">{t.byMonth}</h2>
+        {d.months.every((r) => r.nights === 0) ? (
+          <p className="text-sm text-muted-foreground">{t.empty}</p>
+        ) : (
+          <NetChart months={d.months} rent={s.rent_monthly} />
+        )}
 
-      <UtilitiesCard unitTypeId={unitTypeId} bills={d.utility_bills} />
-
-      <Card className="space-y-3">
-        <div className="flex items-end gap-1" style={{ height: 160 }} aria-hidden>
-          {d.months.map((r) => (
-            <Bar key={r.month} r={r} max={max} rent={s.rent_monthly} />
-          ))}
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="text-left text-muted-foreground">
-                <th className="py-1 pr-2 font-normal">{t.month}</th>
-                <th className="px-1 py-1 text-right font-normal">{t.nights}</th>
-                <th className="px-1 py-1 text-right font-normal">{t.gross}</th>
-                <th className="px-1 py-1 text-right font-normal">{t.commission}</th>
-                <th className="px-1 py-1 text-right font-normal">{t.costs}</th>
-                <th className="px-1 py-1 text-right font-normal">{t.net}</th>
-                <th className="py-1 pl-1 text-right font-normal">{t.diff}</th>
+        {/* Ancho: tabla completa. Celular: una fila por mes que se abre con el detalle. */}
+        <table className="hidden w-full text-sm tabular-nums @[52rem]:table">
+          <thead>
+            <tr className="text-left text-xs text-muted-foreground">
+              <th className="py-2 pr-2 font-medium">{t.month}</th>
+              <th className="px-2 py-2 text-right font-medium">{t.nights}</th>
+              <th className="px-2 py-2 text-right font-medium">{t.gross}</th>
+              <th className="px-2 py-2 text-right font-medium">{t.commission}</th>
+              <th className="px-2 py-2 text-right font-medium">{t.costs}</th>
+              <th className="px-2 py-2 text-right font-medium">{t.net}</th>
+              <th className="py-2 pl-2 text-right font-medium">{t.diff}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {d.months.map((r) => (
+              <tr key={r.month} className="border-t border-border">
+                <td className="py-2 pr-2">
+                  <Link href={`/calendar?month=${r.month}`} className="font-semibold text-primary hover:underline">
+                    {label(r.month)}
+                  </Link>
+                  <MonthTags r={r} />
+                </td>
+                <td className="whitespace-nowrap px-2 py-2 text-right">
+                  {r.nights} <span className="text-muted-foreground">({r.occupancy} %)</span>
+                </td>
+                <td className="whitespace-nowrap px-2 py-2 text-right">{money(r.gross)}</td>
+                <td className="whitespace-nowrap px-2 py-2 text-right">{money(r.commission)}</td>
+                <td className="whitespace-nowrap px-2 py-2 text-right" title={r.utilities_estimated ? t.utilitiesEst : undefined}>
+                  {money(r.cleaning + r.fixed + r.utilities)}
+                  {r.utilities_estimated && <span className="text-muted-foreground">*</span>}
+                </td>
+                <td className="whitespace-nowrap px-2 py-2 text-right font-semibold">{money(r.net)}</td>
+                <td className={cn("whitespace-nowrap py-2 pl-2 text-right", tone(r.vs_rent))}>{money(r.vs_rent)}</td>
               </tr>
-            </thead>
-            <tbody>
-              {d.months.map((r) => (
-                <tr key={r.month} className={cn("border-t border-border", r.future && "text-muted-foreground")}>
-                  <td className="py-1 pr-2 whitespace-nowrap capitalize">
+            ))}
+          </tbody>
+        </table>
+        <ul className="divide-y divide-border border-y border-border text-sm tabular-nums @[52rem]:hidden">
+          {d.months.map((r) => (
+            <li key={r.month}>
+              <details className="group">
+                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-2 [&::-webkit-details-marker]:hidden">
+                  <span className="min-w-0">
+                    <span className="block font-semibold">{label(r.month)}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {m.common.nights(r.nights)} ({r.occupancy} %)<MonthTags r={r} />
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2 font-semibold">
+                    {money(r.net)}
+                    <ChevronDown size={16} className="text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+                  </span>
+                </summary>
+                <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 pb-3">
+                  {([
+                    [t.gross, money(r.gross), ""],
+                    [t.commission, money(r.commission), ""],
+                    [t.costs, `${money(r.cleaning + r.fixed + r.utilities)}${r.utilities_estimated ? "*" : ""}`, ""],
+                    [t.net, money(r.net), "font-semibold"],
+                    [t.diff, money(r.vs_rent), tone(r.vs_rent)],
+                  ] as const).map(([k, v, c]) => (
+                    <Fragment key={k}>
+                      <dt className="text-muted-foreground">{k}</dt>
+                      <dd className={cn("text-right", c)}>{v}</dd>
+                    </Fragment>
+                  ))}
+                  <dd className="col-span-2 pt-1">
                     <Link href={`/calendar?month=${r.month}`} className="font-semibold text-primary hover:underline">
-                      {label(r.month)}
+                      {m.common.goCalendar}
                     </Link>
-                    {r.estimated && <Badge variant="warning" className="ml-1">{t.estimated}</Badge>}
-                    {r.future && <span className="ml-1 text-[10px]">· {t.future}</span>}
-                  </td>
-                  <td className="px-1 py-1 text-right">{r.nights} <span className="text-muted-foreground">({r.occupancy} %)</span></td>
-                  <td className="px-1 py-1 text-right">{money(r.gross)}</td>
-                  <td className="px-1 py-1 text-right">{money(r.commission)}</td>
-                  <td className="px-1 py-1 text-right" title={r.utilities_estimated ? t.utilitiesEst : undefined}>
-                    {money(r.cleaning + r.fixed + r.utilities)}
-                    {r.utilities_estimated && <span className="text-muted-foreground">*</span>}
-                  </td>
-                  <td className="px-1 py-1 text-right font-medium">{money(r.net)}</td>
-                  <td className={cn("py-1 pl-1 text-right",
-                    r.vs_rent != null && (r.vs_rent >= 0 ? "text-success" : "text-danger"))}>
-                    {money(r.vs_rent)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {d.months.every((r) => r.nights === 0) && <p className="text-sm text-muted-foreground">{t.empty}</p>}
-        <p className="text-xs text-muted-foreground">
+                  </dd>
+                </dl>
+              </details>
+            </li>
+          ))}
+        </ul>
+        <p className="max-w-prose text-xs text-muted-foreground">
           {t.costsHint} {d.months.some((r) => r.utilities_estimated) && <>* {t.utilitiesEst}. </>}
           {s.estimated && <>{t.estimatedHint} </>}
           {t.usdNote}
         </p>
       </Card>
+
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <Card id="profit-settings" className="scroll-mt-20 space-y-4">
+          <div>
+            <h2 className="text-lg font-bold">{t.settingsTitle}</h2>
+            <CardDescription>{t.settingsHint}</CardDescription>
+          </div>
+          {([
+            [t.rent, rent, setRent],
+            [t.fixed, fixed, setFixed],
+            [t.cleaning, cleaning, setCleaning],
+          ] as const).map(([lbl, val, set]) => (
+            <Field key={lbl} label={lbl}>
+              <MoneyInput value={val} onValue={set} />
+            </Field>
+          ))}
+          <Button onClick={() => save.mutate()} disabled={save.isPending}>{t.save}</Button>
+        </Card>
+        <UtilitiesCard unitTypeId={unitTypeId} bills={d.utility_bills} />
+      </div>
     </div>
+  );
+}
+
+const tone = (v: number | null) => (v == null ? "" : v >= 0 ? "text-success" : "text-danger");
+
+function MonthTags({ r }: { r: ProfitabilityMonth }) {
+  const { m } = useI18n();
+  const t = m.profitability;
+  return (
+    <span className="text-xs font-normal text-muted-foreground">
+      {r.estimated && ` · ${t.estimated}`}
+      {r.future && ` · ${t.future}`}
+    </span>
   );
 }
 
@@ -212,36 +261,30 @@ function UtilitiesCard({ unitTypeId, bills }: { unitTypeId: number; bills: Profi
     return monthLabel(y, mo - 1, lang);
   };
   return (
-    <Card className="space-y-3">
+    <Card className="space-y-4">
       <div>
-        <CardTitle>{t.utilitiesTitle}</CardTitle>
+        <h2 className="text-lg font-bold">{t.utilitiesTitle}</h2>
         <CardDescription>{t.utilitiesHint}</CardDescription>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">{t.utilitiesMonth}</span>
-          <Input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
-        </label>
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">{t.utilitiesBill}</span>
-          <Input inputMode="numeric" value={utilities} onChange={(e) => setUtilities(digits(e.target.value))} />
-        </label>
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">{t.internetBill}</span>
-          <Input inputMode="numeric" value={internet} onChange={(e) => setInternet(digits(e.target.value))} />
-        </label>
+      <Field label={t.utilitiesMonth}>
+        <Input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label={t.utilitiesBill}><MoneyInput value={utilities} onValue={setUtilities} /></Field>
+        <Field label={t.internetBill}><MoneyInput value={internet} onValue={setInternet} /></Field>
       </div>
       <Button onClick={() => save.mutate()} disabled={save.isPending}>{t.save}</Button>
       {byMonth.size === 0 ? (
-        <p className="text-xs text-muted-foreground">{t.utilitiesNone}</p>
+        <p className="text-sm text-muted-foreground">{t.utilitiesNone}</p>
       ) : (
-        <ul className="space-y-1 text-xs">
+        <ul className="divide-y divide-border border-y border-border text-sm">
           {[...byMonth.entries()].slice(0, 12).map(([key, v]) => (
             <li key={key}>
-              <button type="button" onClick={() => setMonth(key)}
-                className="flex w-full justify-between gap-2 rounded-lg px-2 py-1 text-left hover:bg-muted">
-                <span className="capitalize">{label(key)}</span>
-                <span className="text-muted-foreground">
+              <button type="button" onClick={() => setMonth(key)} aria-current={key === month ? "true" : undefined}
+                className={cn("w-full px-2 py-2.5 text-left transition-colors",
+                  key === month ? "bg-primary-subtle" : "hover:bg-muted")}>
+                <span className="block font-semibold">{label(key)}</span>
+                <span className="block text-xs text-muted-foreground">
                   {v.utilities != null && `${t.utilitiesBill}: ${formatCOP(v.utilities, lang)}`}
                   {v.utilities != null && v.internet != null && " · "}
                   {v.internet != null && `${t.internetBill}: ${formatCOP(v.internet, lang)}`}
@@ -252,24 +295,5 @@ function UtilitiesCard({ unitTypeId, bills }: { unitTypeId: number; bills: Profi
         </ul>
       )}
     </Card>
-  );
-}
-
-function Bar({ r, max, rent }: { r: ProfitabilityMonth; max: number; rent: number | null }) {
-  const h = (v: number) => `${Math.max(2, Math.round((Math.abs(v) / max) * 150))}px`;
-  const good = rent == null ? r.net >= 0 : r.net >= rent;
-  return (
-    <div className="relative flex flex-1 flex-col items-center justify-end" title={r.month}>
-      {rent != null && (
-        <div className="absolute left-0 right-0 border-t border-dashed border-muted-foreground/60"
-          style={{ bottom: h(rent) }} />
-      )}
-      <div
-        className={cn("w-full max-w-6 rounded-t", r.future ? "bg-muted" : good ? "bg-success/70" : "bg-accent/70",
-          r.net < 0 && "bg-danger/60")}
-        style={{ height: h(r.net) }}
-      />
-      <span className="mt-1 text-[9px] text-muted-foreground">{r.month.slice(5)}</span>
-    </div>
   );
 }

@@ -52,3 +52,14 @@ identidad en versión de trabajo: ver "Panel del anfitrión" abajo.
 - **Fechas de mensajes:** `clock`, `dayLabel` y `whenShort`; sin segundos.
 - **Canal:** `channelName` (`lib/channel.ts`).
 - **Campos en celular:** 16 px, para que iPhone no acerque la pantalla.
+
+## Ofertas, Rentabilidad, Conexión y Configuración (062)
+
+- **Configuración:** una sola página con `SettingsGroup` (título de sección) y `SettingsBlock` (tramo
+  dentro de la superficie). Nada se desmonta: hay una clave que se muestra una vez y campos a medio llenar.
+- **Confirmar algo que borra o retira:** `useConfirm` (`components/ui/confirm.tsx`), no `window.confirm`.
+- **Montos editables:** `MoneyInput`; siempre con separador de miles, el valor son solo dígitos.
+- **Campo con etiqueta visible:** `Field`; el texto de ejemplo nunca es la única etiqueta.
+- **Fechas:** `rangeLabel` para rangos y `stamp` para fecha y hora; nunca la fecha ISO.
+- **Gráfica de neto:** una serie, relleno claro para lo que está en curso, línea punteada para el arriendo;
+  la tabla lleva los mismos datos.

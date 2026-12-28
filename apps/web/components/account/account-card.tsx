@@ -5,8 +5,9 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardTitle } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { SettingsBlock } from "@/components/ui/settings-block";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
@@ -66,83 +67,69 @@ export function AccountCard() {
   const account = me.data?.account;
   if (!u || !account) return null;
   return (
-    <Card className="space-y-3">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <CardTitle>{t.title}</CardTitle>
-          <CardDescription>{t.description}</CardDescription>
-        </div>
-        {u.is_platform_admin && <Badge>{t.admin}</Badge>}
-      </div>
-      <p className="text-sm">
-        {u.email}{" "}
-        <Badge variant={u.email_verified ? "success" : "warning"}>
-          {u.email_verified ? t.verified : t.unverified}
-        </Badge>
-      </p>
-      {!u.email_verified && (
-        <Button className="bg-muted text-foreground" onClick={() => verify.mutate()}
-          disabled={verify.isPending}>
-          {t.sendVerification}
-        </Button>
-      )}
-      <label className="block space-y-1">
-        <span className="text-sm font-medium">{t.yourName}</span>
-        <div className="flex gap-2">
-          <Input
-            value={userName ?? u.name}
-            onChange={(e) => setUserName(e.target.value)}
-            maxLength={120}
-          />
-          <Button
-            className="shrink-0"
-            onClick={() => userName?.trim() && renameUser.mutate(userName.trim())}
-            disabled={!userName?.trim() || userName.trim() === u.name || renameUser.isPending}
-          >
-            {t.saveName}
+    <>
+      <SettingsBlock title={t.title} hint={t.description} badge={u.is_platform_admin && <Badge>{t.admin}</Badge>}>
+        <p className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="[overflow-wrap:anywhere]">{u.email}</span>
+          <Badge variant={u.email_verified ? "success" : "warning"}>
+            {u.email_verified ? t.verified : t.unverified}
+          </Badge>
+        </p>
+        {!u.email_verified && (
+          <Button variant="secondary" onClick={() => verify.mutate()} disabled={verify.isPending}>
+            {t.sendVerification}
           </Button>
-        </div>
-      </label>
-      <label className="block space-y-1">
-        <span className="text-sm font-medium">{t.accountName}</span>
-        <div className="flex gap-2">
-          <Input
-            value={name ?? account.name}
-            onChange={(e) => setName(e.target.value)}
-            maxLength={120}
-          />
-          <Button
-            className="shrink-0"
-            onClick={() => name?.trim() && rename.mutate(name.trim())}
-            disabled={!name?.trim() || name.trim() === account.name || rename.isPending}
-          >
-            {t.saveName}
-          </Button>
-        </div>
-        <span className="block text-xs text-muted-foreground">{t.accountNameHint}</span>
-      </label>
-      <div className="space-y-2">
-        <p className="text-sm font-medium">{t.changePassword}</p>
+        )}
+        <Field label={t.yourName}>
+          <span className="flex gap-2">
+            <Input value={userName ?? u.name} onChange={(e) => setUserName(e.target.value)} maxLength={120} />
+            <Button
+              variant="secondary"
+              className="shrink-0"
+              onClick={() => userName?.trim() && renameUser.mutate(userName.trim())}
+              disabled={!userName?.trim() || userName.trim() === u.name || renameUser.isPending}
+            >
+              {t.saveName}
+            </Button>
+          </span>
+        </Field>
+        <Field label={t.accountName} hint={t.accountNameHint}>
+          <span className="flex gap-2">
+            <Input value={name ?? account.name} onChange={(e) => setName(e.target.value)} maxLength={120} />
+            <Button
+              variant="secondary"
+              className="shrink-0"
+              onClick={() => name?.trim() && rename.mutate(name.trim())}
+              disabled={!name?.trim() || name.trim() === account.name || rename.isPending}
+            >
+              {t.saveName}
+            </Button>
+          </span>
+        </Field>
+      </SettingsBlock>
+      <SettingsBlock title={t.changePassword}>
         {u.has_password && (
-          <Input type="password" autoComplete="current-password" placeholder={t.currentPassword}
-            value={current} onChange={(e) => setCurrent(e.target.value)} />
+          <Field label={t.currentPassword}>
+            <Input type="password" autoComplete="current-password" value={current}
+              onChange={(e) => setCurrent(e.target.value)} />
+          </Field>
         )}
-        <Input type="password" autoComplete="new-password" placeholder={m.auth.newPassword}
-          value={next} onChange={(e) => setNext(e.target.value)} minLength={10} />
-        <Input type="password" autoComplete="new-password" placeholder={m.auth.confirmPassword}
-          value={confirm} onChange={(e) => setConfirm(e.target.value)} minLength={10} />
-        {confirm && confirm !== next && (
-          <p className="text-xs text-danger">{m.auth.mismatch}</p>
-        )}
-        <Button onClick={() => pwd.mutate()}
-          disabled={next.length < 10 || confirm !== next || pwd.isPending}>
+        <Field label={m.auth.newPassword}>
+          <Input type="password" autoComplete="new-password" value={next}
+            onChange={(e) => setNext(e.target.value)} minLength={10} />
+        </Field>
+        <Field label={m.auth.confirmPassword}>
+          <Input type="password" autoComplete="new-password" value={confirm} aria-invalid={!!confirm && confirm !== next}
+            onChange={(e) => setConfirm(e.target.value)} minLength={10} />
+        </Field>
+        {confirm && confirm !== next && <p className="text-sm text-danger">{m.auth.mismatch}</p>}
+        <Button onClick={() => pwd.mutate()} disabled={next.length < 10 || confirm !== next || pwd.isPending}>
           {t.changePassword}
         </Button>
-      </div>
-      <div className="space-y-1 border-t pt-3">
-        <Button className="bg-muted text-foreground" onClick={logoutAll}>{t.logoutAll}</Button>
-        <p className="text-xs text-muted-foreground">{t.logoutAllHint}</p>
-      </div>
-    </Card>
+      </SettingsBlock>
+      <SettingsBlock title={t.logoutAll} hint={t.logoutAllHint}>
+        <Button variant="secondary" onClick={logoutAll}>{t.logoutAll}</Button>
+      </SettingsBlock>
+    </>
   );
 }

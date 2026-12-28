@@ -5,9 +5,10 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PanelSection } from "@/components/calendar/panel-section";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { SettingsBlock } from "@/components/ui/settings-block";
 import { api } from "@/lib/api";
+import { rangeLabel } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { MinStayOverview } from "@/lib/types";
 
@@ -45,7 +46,7 @@ export function MinStayUnit({ unitTypeId, name }: { unitTypeId: number; name?: s
     save.mutate();
   };
   return (
-    <div className="space-y-2">
+    <div className="space-y-4">
       {name && <p className="text-sm font-semibold">{name}</p>}
       <div className="flex items-end gap-2">
         <label className="space-y-1 text-sm">
@@ -58,15 +59,15 @@ export function MinStayUnit({ unitTypeId, name }: { unitTypeId: number; name?: s
         </Button>
         {d?.default == null && !q.isLoading && <span className="pb-2 text-xs text-muted-foreground">{t.unknown}</span>}
       </div>
-      <div className="text-xs">
+      <div className="text-sm">
         <p className="font-medium">{t.exceptions}</p>
         {d && d.exceptions.length === 0 ? (
           <p className="text-muted-foreground">{t.noExceptions}</p>
         ) : (
-          <ul className="text-muted-foreground">
+          <ul className="space-y-0.5 text-muted-foreground">
             {d?.exceptions.slice(0, 12).map((r) => (
               <li key={r.from}>
-                {r.from === r.to ? r.from : `${r.from} → ${r.to}`}: {t.nights(r.nights)}
+                {rangeLabel(r.from, r.to)}: {t.nights(r.nights)}
               </li>
             ))}
           </ul>
@@ -83,16 +84,12 @@ export function MinStayCard() {
   if (!units.data?.length) return null;
   const many = units.data.length > 1;
   return (
-    <Card className="space-y-3">
-      <div>
-        <CardTitle>{t.title}</CardTitle>
-        <CardDescription>{t.hint}</CardDescription>
-      </div>
+    <SettingsBlock title={t.title} hint={t.hint}>
       {units.data.map((u) => (
         <MinStayUnit key={u.id} unitTypeId={u.id} name={many ? u.name : undefined} />
       ))}
       <p className="text-xs text-muted-foreground">{t.bookingNote}</p>
-    </Card>
+    </SettingsBlock>
   );
 }
 

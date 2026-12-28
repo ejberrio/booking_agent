@@ -4,7 +4,9 @@ const es = {
   hint:
     "Agrega la cartelera de un recinto o la agenda de tu ciudad (por ejemplo, https://www.daviarena.com/). La plataforma la lee una vez por semana y sus eventos se tienen en cuenta en las sugerencias de precio.",
   urlPlaceholder: "https://www.daviarena.com/",
-  labelPlaceholder: "Nombre (opcional), ej.: DAVIarena",
+  labelPlaceholder: "DAVIarena",
+  urlLabel: "Dirección de la página",
+  nameLabel: "Nombre (opcional)",
   add: "Agregar y leer",
   adding: "Leyendo la página…",
   readNow: "Leer ahora",
@@ -34,7 +36,9 @@ const en: Shape = {
   hint:
     "Add a venue's lineup or your city's events calendar (for example, https://www.daviarena.com/). The platform reads it once a week and its events are considered in price suggestions.",
   urlPlaceholder: "https://www.daviarena.com/",
-  labelPlaceholder: "Name (optional), e.g.: DAVIarena",
+  labelPlaceholder: "DAVIarena",
+  urlLabel: "Page address",
+  nameLabel: "Name (optional)",
   add: "Add and read",
   adding: "Reading the page…",
   readNow: "Read now",
@@ -62,7 +66,9 @@ const pt: Shape = {
   hint:
     "Adicione a programação de um local ou a agenda da sua cidade (por exemplo, https://www.daviarena.com/). A plataforma a lê uma vez por semana e os eventos são considerados nas sugestões de preço.",
   urlPlaceholder: "https://www.daviarena.com/",
-  labelPlaceholder: "Nome (opcional), ex.: DAVIarena",
+  labelPlaceholder: "DAVIarena",
+  urlLabel: "Endereço da página",
+  nameLabel: "Nome (opcional)",
   add: "Adicionar e ler",
   adding: "Lendo a página…",
   readNow: "Ler agora",

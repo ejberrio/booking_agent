@@ -2,8 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardTitle } from "@/components/ui/card";
+import { SettingsBlock } from "@/components/ui/settings-block";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
@@ -21,19 +20,12 @@ export function DigestCard() {
   if (!q.data?.available) return null;
   const on = q.data.enabled;
   return (
-    <Card className="space-y-2">
-      <CardTitle>{t.title}</CardTitle>
-      <CardDescription>{t.text}</CardDescription>
-      <div className="flex gap-2">
-        <Button className={on ? "" : "bg-muted text-foreground"} onClick={() => set.mutate(true)}
-          disabled={set.isPending || on}>
-          {t.on}
-        </Button>
-        <Button className={!on ? "" : "bg-muted text-foreground"} onClick={() => set.mutate(false)}
-          disabled={set.isPending || !on}>
-          {t.off}
-        </Button>
-      </div>
-    </Card>
+    <SettingsBlock title={t.title} hint={t.text}>
+      <label className="flex min-h-10 items-center gap-2 text-sm">
+        <input type="checkbox" className="h-4 w-4" checked={on} disabled={set.isPending}
+          onChange={(e) => set.mutate(e.target.checked)} />
+        {t.receive}
+      </label>
+    </SettingsBlock>
   );
 }

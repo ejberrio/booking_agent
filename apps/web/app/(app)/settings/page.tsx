@@ -1,8 +1,8 @@
 "use client";
 
+import { Check, ChevronDown, TriangleAlert, X } from "lucide-react";
 import Link from "next/link";
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AccountCard } from "@/components/account/account-card";
@@ -12,23 +12,26 @@ import { DataCard } from "@/components/account/data-card";
 import { UsageCard } from "@/components/account/usage-card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardDescription, CardTitle } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm";
+import { Field } from "@/components/ui/field";
 import { MinStayCard } from "@/components/min-stay/min-stay-card";
 import { AreaEventsCard } from "@/components/events/area-events-card";
 import { EventSourcesCard } from "@/components/events/event-sources-card";
 import { HostFactsCard } from "@/components/host-facts/host-facts-card";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
+import { PriceChange } from "@/components/ui/price-change";
+import { ROWS, SettingsBlock, SettingsGroup } from "@/components/ui/settings-block";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useActiveUnit } from "@/lib/active-unit";
+import { useActiveUnit, useUnits } from "@/lib/active-unit";
 import { api } from "@/lib/api";
-import { dateTime, formatCOP, formatNumber } from "@/lib/format";
+import { dateWithYear, formatCOP, rangeLabel, stamp } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { Messages } from "@/lib/i18n/messages";
 import { trServer } from "@/lib/i18n/server-messages";
 import type { OffsetPreview, Poi, SecretStatus, SecretTestResult, WebhookStatus } from "@/lib/types";
 
 const CHANNEL_NAMES: Record<string, string> = { booking: "Booking.com", airbnb: "Airbnb" };
-const cop = (v: string) => `${formatNumber(Number(v))} COP`;
 
 /** Avisos de la vista previa del ajuste por canal: el conocido se traduce aquí; el resto, vía trServer. */
 function offsetWarning(w: string, t: Messages["settings"]["offsets"]): string {
@@ -75,15 +78,13 @@ function ChannelOffsetsCard() {
   });
 
   return (
-    <Card className="space-y-2">
-      <CardTitle>{t.title}</CardTitle>
-      <CardDescription>{t.description}</CardDescription>
+    <SettingsBlock title={t.title} hint={t.description}>
       {offsets.isLoading ? (
         <Skeleton className="h-16 w-full" />
       ) : (
-        <ul className="space-y-2 text-sm">
+        <ul className={ROWS}>
           {(offsets.data?.offsets ?? []).map((o) => (
-            <li key={o.channel} className="rounded-md border border-border p-2">
+            <li key={o.channel} className="py-2">
               <div className="flex items-center justify-between">
                 <span>
                   {CHANNEL_NAMES[o.channel] ?? o.channel}
@@ -91,13 +92,14 @@ function ChannelOffsetsCard() {
                     <span className="ml-2 text-xs text-muted-foreground">{t.inactive}</span>
                   )}
                 </span>
-                <span className="flex items-center gap-2">
-                  <Badge variant={o.offset_pct ? "warning" : "success"}>
+                <span className="flex min-h-10 items-center gap-3">
+                  <strong className="tabular-nums">
                     {o.offset_pct ? `${o.offset_pct > 0 ? "+" : ""}${o.offset_pct}%` : "0%"}
-                  </Badge>
+                  </strong>
                   {o.supported ? (
                     <Button
-                      className="h-7 px-2 text-xs"
+                      variant="ghost"
+                      className="-mr-2 px-2"
                       onClick={() => {
                         setEditing(o.channel);
                         setPct(String(o.offset_pct ?? 0));
@@ -117,70 +119,69 @@ function ChannelOffsetsCard() {
                 </span>
               </div>
               {editing === o.channel && (
-                <div className="mt-2 space-y-2 border-t border-border pt-2">
-                  <div className="flex items-center gap-2">
-                    <Input
-                      type="number"
-                      className="w-24"
-                      value={pct}
-                      onChange={(e) => setPct(e.target.value)}
-                    />
-                    <span className="text-xs text-muted-foreground">
-                      {t.range}
+                <div className="space-y-4 pb-3 pt-1">
+                  <Field label={t.range}>
+                    <span className="flex gap-2">
+                      <Input
+                        type="number"
+                        className="w-28"
+                        value={pct}
+                        onChange={(e) => {
+                          setPct(e.target.value);
+                          setPreview(null); // la propuesta era para el valor anterior
+                        }}
+                      />
+                      <Button onClick={() => previewM.mutate()} disabled={previewM.isPending || pct === ""}>
+                        {t.preview}
+                      </Button>
                     </span>
-                    <Button
-                      className="h-7 px-2 text-xs"
-                      onClick={() => previewM.mutate()}
-                      disabled={previewM.isPending || pct === ""}
-                    >
-                      {t.preview}
-                    </Button>
-                  </div>
+                  </Field>
                   {preview && (
-                    <div className="rounded-md bg-muted p-2 text-xs">
+                    <div className="space-y-1.5">
                       <p>
-                        {preview.current_pct ?? "0"}% → <strong>{preview.new_pct}%</strong> · {t.example}{" "}
-                        {t.base} {cop(preview.example.base)} →{" "}
-                        <strong>{cop(preview.example.effective)}</strong>
+                        {preview.current_pct ?? "0"}% → <strong>{preview.new_pct}%</strong>
+                      </p>
+                      <p>
+                        {t.example}{" "}
+                        <PriceChange from={preview.example.base} to={preview.example.effective} />
                       </p>
                       {preview.warnings.map((w) => (
-                        <p key={w} className="mt-1 text-accent">
-                          ⚠️ {offsetWarning(w, t)}
+                        <p key={w} className="flex gap-2 text-accent">
+                          <TriangleAlert size={16} className="mt-0.5 shrink-0" aria-hidden />
+                          {offsetWarning(w, t)}
                         </p>
                       ))}
-                      <div className="mt-2 flex gap-2">
-                        <Button
-                          className="h-7 px-2 text-xs"
-                          onClick={() => applyM.mutate()}
-                          disabled={applyM.isPending}
-                        >
-                          {t.apply}
-                        </Button>
-                        <Button
-                          className="h-7 bg-transparent px-2 text-xs text-muted-foreground hover:bg-muted"
-                          onClick={() => {
-                            setEditing(null);
-                            setPreview(null);
-                          }}
-                        >
-                          {m.common.cancel}
-                        </Button>
-                      </div>
                     </div>
                   )}
+                  <div className="flex flex-wrap gap-2">
+                    {preview && (
+                      <Button onClick={() => applyM.mutate()} disabled={applyM.isPending}>
+                        {t.apply}
+                      </Button>
+                    )}
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        setEditing(null);
+                        setPreview(null);
+                      }}
+                    >
+                      {m.common.cancel}
+                    </Button>
+                  </div>
                 </div>
               )}
             </li>
           ))}
         </ul>
       )}
-    </Card>
+    </SettingsBlock>
   );
 }
 
 function sourceLabel(s: SecretStatus, t: Messages["settings"]["secrets"]): string {
   if (s.unreadable) return t.sourceUnreadable;
-  if (s.source === "app") return `${t.sourceApp}${s.updated_at ? ` · ${s.updated_at.slice(0, 10)}` : ""}`;
+  if (s.source === "app") return `${t.sourceApp}${s.updated_at ? ` · ${dateWithYear(s.updated_at.slice(0, 10))}` : ""}`;
   if (s.source === "env") return t.sourceEnv;
   return t.notConfigured;
 }
@@ -199,6 +200,7 @@ function SecretsCard() {
   const audit = useQuery({ queryKey: ["secrets-audit"], queryFn: () => api.listSecretAudit() });
   const [values, setValues] = useState<Record<string, string>>({});
   const [testResults, setTestResults] = useState<Record<string, SecretTestResult>>({});
+  const [ask, confirmDialog] = useConfirm();
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["secrets"] });
@@ -246,136 +248,126 @@ function SecretsCard() {
   });
 
   return (
-    <Card className="space-y-3">
-      <CardTitle>{t.title}</CardTitle>
-      <CardDescription>{t.description}</CardDescription>
-
+    <SettingsBlock title={t.title} hint={t.description}>
       {secrets.isLoading ? (
         <Skeleton className="h-24 w-full" />
       ) : (
-        <div className="space-y-3">
-          {(secrets.data?.secrets ?? []).map((s) => (
-            <div key={s.name} className="space-y-1.5 rounded-md border border-border p-3">
-              <div className="flex items-center justify-between text-sm">
-                <span className="font-medium">{labels[s.name] ?? s.label}</span>
-                <Badge variant={s.configured ? "success" : "warning"}>
-                  {s.configured ? t.configured(s.hint) : t.notConfigured}
-                </Badge>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {services[s.name] ?? s.service} · {sourceLabel(s, t)}
-              </p>
-              {s.name === "beds24_refresh_token" ? (
-                <div className="space-y-2">
-                  {/* Feature 044: el camino normal es el asistente; el token a mano queda en «Avanzado». */}
-                  <Link href="/onboarding" className="inline-block">
-                    <Button>{t.beds24Wizard}</Button>
-                  </Link>
-                  <details className="text-xs">
-                    <summary className="cursor-pointer text-muted-foreground">{t.advanced}</summary>
-                    <div className="mt-2 space-y-2">
-                  <div className="flex gap-2">
-                    <Input
-                      type="password"
-                      autoComplete="off"
-                      placeholder={t.newValuePlaceholder}
-                      value={values[s.name] ?? ""}
-                      onChange={(e) => setValues((v) => ({ ...v, [s.name]: e.target.value }))}
-                    />
-                    <Button
-                      onClick={() => save.mutate(s.name)}
-                      disabled={save.isPending || !(values[s.name] ?? "").trim()}
-                    >
-                      {m.common.save}
-                    </Button>
-                  </div>
-                    </div>
-                  </details>
-                </div>
-              ) : (
-              <div className="flex gap-2">
-                <Input
-                  type="password"
-                  autoComplete="off"
-                  placeholder={t.newValuePlaceholder}
-                  value={values[s.name] ?? ""}
-                  onChange={(e) => setValues((v) => ({ ...v, [s.name]: e.target.value }))}
-                />
-                <Button
-                  onClick={() => save.mutate(s.name)}
-                  disabled={save.isPending || !(values[s.name] ?? "").trim()}
-                >
-                  {m.common.save}
-                </Button>
-              </div>
-              )}
-              {help[s.name] && (
-                <p className="text-[11px] text-muted-foreground">{help[s.name]}</p>
-              )}
-              {s.name === "beds24_refresh_token" && (
-                <div className="space-y-1">
-                  <div className="flex gap-2">
-                    <Input
-                      type="password"
-                      autoComplete="off"
-                      placeholder={t.invitePlaceholder}
-                      value={inviteCode}
-                      onChange={(e) => setInviteCode(e.target.value)}
-                    />
-                    <Button
-                      onClick={() => redeem.mutate()}
-                      disabled={redeem.isPending || !inviteCode.trim()}
-                    >
-                      {t.redeem}
-                    </Button>
-                  </div>
-                  <p className="text-[11px] text-muted-foreground">{t.inviteHelp}</p>
-                </div>
-              )}
-              <div className="flex items-center gap-2">
-                <Button
-                  className="bg-muted text-foreground"
-                  onClick={() => test.mutate(s.name)}
-                  disabled={test.isPending}
-                >
-                  {t.test}
-                </Button>
-                {s.source === "app" && (
+        <div className={ROWS}>
+          {/* Plegadas con <details>: el valor a medio pegar no se pierde al cerrar. */}
+          {(secrets.data?.secrets ?? []).map((s) => {
+            const name = labels[s.name] ?? s.label;
+            const result = testResults[s.name];
+            const pasteValue = (
+              <Field label={t.newValue}>
+                <span className="flex gap-2">
+                  <Input
+                    type="password"
+                    autoComplete="off"
+                    placeholder={t.newValuePlaceholder}
+                    value={values[s.name] ?? ""}
+                    onChange={(e) => setValues((v) => ({ ...v, [s.name]: e.target.value }))}
+                  />
                   <Button
-                    className="bg-transparent text-muted-foreground hover:bg-muted"
-                    onClick={() => remove.mutate(s.name)}
-                    disabled={remove.isPending}
+                    onClick={() => save.mutate(s.name)}
+                    disabled={save.isPending || !(values[s.name] ?? "").trim()}
                   >
-                    {t.remove}
+                    {m.common.save}
                   </Button>
-                )}
-                {testResults[s.name] && (
-                  <span
-                    className={`text-xs ${testResults[s.name].ok ? "text-success" : "text-danger"}`}
-                  >
-                    {testResults[s.name].ok ? "✓" : "✗"} {trServer(testResults[s.name].detail)}
+                </span>
+              </Field>
+            );
+            return (
+              <details key={s.name} className="group/secret">
+                <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 py-2.5 [&::-webkit-details-marker]:hidden">
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="font-semibold">{name}</span>
+                      <Badge variant={s.configured ? "success" : "warning"}>
+                        {s.configured ? t.configured(s.hint) : t.notConfigured}
+                      </Badge>
+                    </span>
+                    <span className={`block text-xs ${s.unreadable ? "text-danger" : "text-muted-foreground"}`}>
+                      {services[s.name] ?? s.service} · {sourceLabel(s, t)}
+                    </span>
                   </span>
-                )}
-              </div>
-            </div>
-          ))}
+                  <ChevronDown size={16} className="shrink-0 text-muted-foreground transition-transform group-open/secret:rotate-180" aria-hidden />
+                </summary>
+                <div className="space-y-4 pb-5 pt-1">
+                  {s.name === "beds24_refresh_token" ? (
+                    <>
+                      {/* Feature 044: el camino normal es el asistente; el token a mano queda en «Avanzado». */}
+                      <Link href="/onboarding" className="inline-block">
+                        <Button>{t.beds24Wizard}</Button>
+                      </Link>
+                      <Field label={t.invite} hint={t.inviteHelp}>
+                        <span className="flex gap-2">
+                          <Input
+                            type="password"
+                            autoComplete="off"
+                            value={inviteCode}
+                            onChange={(e) => setInviteCode(e.target.value)}
+                          />
+                          <Button
+                            variant="secondary"
+                            onClick={() => redeem.mutate()}
+                            disabled={redeem.isPending || !inviteCode.trim()}
+                          >
+                            {t.redeem}
+                          </Button>
+                        </span>
+                      </Field>
+                      <details>
+                        <summary className="min-h-10 cursor-pointer py-2 font-semibold text-muted-foreground">{t.advanced}</summary>
+                        {pasteValue}
+                      </details>
+                    </>
+                  ) : (
+                    pasteValue
+                  )}
+                  {help[s.name] && <p className="max-w-prose text-xs text-muted-foreground">{help[s.name]}</p>}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button variant="secondary" onClick={() => test.mutate(s.name)} disabled={test.isPending}>
+                      {t.test}
+                    </Button>
+                    {s.source === "app" && (
+                      <Button
+                        variant="ghost"
+                        className="px-2 text-danger hover:bg-danger-subtle"
+                        onClick={() => ask({ text: t.confirmRemove(name), action: t.remove, danger: true, run: () => remove.mutate(s.name) })}
+                        disabled={remove.isPending}
+                      >
+                        {t.remove}
+                      </Button>
+                    )}
+                    {result && (
+                      <span className={`inline-flex items-start gap-1.5 ${result.ok ? "text-success" : "text-danger"}`}>
+                        {result.ok ? <Check size={16} className="mt-0.5 shrink-0" aria-hidden /> : <X size={16} className="mt-0.5 shrink-0" aria-hidden />}
+                        {trServer(result.detail)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </details>
+            );
+          })}
         </div>
       )}
 
       {(audit.data?.entries.length ?? 0) > 0 && (
         <div>
-          <p className="text-xs font-medium">{t.recentChanges}</p>
-          <ul className="mt-1 space-y-0.5 text-[11px] text-muted-foreground">
+          <p className="text-sm font-semibold">{t.recentChanges}</p>
+          <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
             {audit.data!.entries.slice(0, 6).map((e, i) => (
               <li key={i}>
-                {e.changed_at.slice(0, 16).replace("T", " ")} · {labels[e.name] ?? e.name} ·{" "}
+                {stamp(e.changed_at)} · {labels[e.name] ?? e.name} ·{" "}
                 {e.action === "set" ? t.auditSet(e.hint) : t.auditDeleted}
               </li>
             ))}
           </ul>
         </div>
       )}
-    </Card>
+      {confirmDialog}
+    </SettingsBlock>
   );
 }
 
@@ -420,66 +412,64 @@ function PoisCard() {
   const vigencia = (p: Poi) =>
     !p.date_from && !p.date_to
       ? t.always
-      : `${p.date_from ?? "…"} → ${p.date_to ?? "…"}`;
+      : p.date_from && p.date_to
+        ? rangeLabel(p.date_from, p.date_to)
+        : `${p.date_from ? dateWithYear(p.date_from) : "…"} – ${p.date_to ? dateWithYear(p.date_to) : "…"}`;
 
   return (
-    <Card className="space-y-3">
-      <CardTitle>{t.title}</CardTitle>
-      <CardDescription>{t.description}</CardDescription>
+    <SettingsBlock title={t.title} hint={t.description}>
       {pois.isLoading ? (
         <Skeleton className="h-16 w-full" />
       ) : (
-        <div className="space-y-2">
-          {(pois.data?.pois ?? []).map((p) => (
-            <div
-              key={p.id}
-              className="flex items-center justify-between rounded-md border border-border p-2 text-sm"
-            >
-              <div className={p.is_active ? "" : "opacity-50"}>
-                <span className="font-medium">{p.name}</span>
-                <span className="text-xs text-muted-foreground">
-                  {" "}
-                  · {vigencia(p)}
-                  {p.note ? ` · ${p.note}` : ""}
-                  {p.is_active ? "" : ` · ${t.inactive}`}
-                </span>
-              </div>
-              <div className="flex gap-1">
-                <Button
-                  className="bg-transparent px-2 text-muted-foreground hover:bg-muted"
-                  onClick={() => toggle.mutate(p)}
-                >
-                  {p.is_active ? t.deactivate : t.reactivate}
-                </Button>
-                <Button
-                  className="bg-transparent px-2 text-muted-foreground hover:bg-muted"
-                  onClick={() => remove.mutate(p.id)}
-                >
-                  {t.remove}
-                </Button>
-              </div>
-            </div>
-          ))}
-        </div>
+        !!pois.data?.pois.length && (
+          <ul className={ROWS}>
+            {pois.data.pois.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-start justify-between gap-x-3 py-2.5">
+                <div className="min-w-0 flex-1 basis-56">
+                  <p className="flex flex-wrap items-center gap-2 font-semibold">
+                    {p.name}
+                    {!p.is_active && <Badge variant="muted">{t.inactive}</Badge>}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {vigencia(p)}
+                    {p.note ? ` · ${p.note}` : ""}
+                  </p>
+                </div>
+                <div className="-mx-2 flex">
+                  <Button variant="ghost" className="px-2" onClick={() => toggle.mutate(p)}>
+                    {p.is_active ? t.deactivate : t.reactivate}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="px-2 text-danger hover:bg-danger-subtle"
+                    onClick={() => remove.mutate(p.id)}
+                  >
+                    {t.remove}
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )
       )}
-      <div className="grid grid-cols-2 gap-2">
-        <Input
-          placeholder={t.namePlaceholder}
-          value={form.name}
-          onChange={(e) => setForm({ ...form, name: e.target.value })}
-        />
-        <Input
-          placeholder={t.notePlaceholder}
-          value={form.note}
-          onChange={(e) => setForm({ ...form, note: e.target.value })}
-        />
-        <Input type="date" aria-label={t.fromLabel} value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })} />
-        <Input type="date" aria-label={t.toLabel} value={form.to} onChange={(e) => setForm({ ...form, to: e.target.value })} />
+      <div className="grid gap-x-3 gap-y-4 sm:grid-cols-2">
+        <Field label={t.nameLabel}>
+          <Input placeholder={t.namePlaceholder} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        </Field>
+        <Field label={t.noteLabel}>
+          <Input placeholder={t.notePlaceholder} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
+        </Field>
+        <Field label={t.fromLabel}>
+          <Input type="date" value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })} />
+        </Field>
+        <Field label={t.toLabel}>
+          <Input type="date" value={form.to} onChange={(e) => setForm({ ...form, to: e.target.value })} />
+        </Field>
       </div>
       <Button onClick={() => create.mutate()} disabled={create.isPending || !form.name.trim()}>
         {t.add}
       </Button>
-    </Card>
+    </SettingsBlock>
   );
 }
 
@@ -508,29 +498,35 @@ function ScanConfigCard() {
   });
 
   return (
-    <Card className="space-y-2">
-      <CardTitle>{t.title}</CardTitle>
-      <CardDescription>
-        {t.effectiveZone} <strong>{cfg.data?.effective_zone ?? "…"}</strong> · {t.queriesPerRun}{" "}
-        <strong>{cfg.data?.queries_per_scan ?? "…"}</strong> {t.freeQuota}
-      </CardDescription>
-      <div className="grid grid-cols-2 gap-2">
-        <Input
-          placeholder={t.zonePlaceholder}
-          value={zone ?? cfg.data?.zone ?? ""}
-          onChange={(e) => setZone(e.target.value)}
-        />
-        <Input
-          type="number"
-          placeholder={t.queriesPlaceholder}
-          value={queries ?? String(cfg.data?.queries_per_scan ?? "")}
-          onChange={(e) => setQueries(e.target.value)}
-        />
+    <SettingsBlock
+      title={t.title}
+      hint={
+        <>
+          {t.effectiveZone} <strong>{cfg.data?.effective_zone ?? "…"}</strong> · {t.queriesPerRun}{" "}
+          <strong>{cfg.data?.queries_per_scan ?? "…"}</strong> {t.freeQuota}
+        </>
+      }
+    >
+      <div className="grid gap-x-3 gap-y-4 sm:grid-cols-2">
+        <Field label={t.zoneLabel}>
+          <Input
+            placeholder={t.zonePlaceholder}
+            value={zone ?? cfg.data?.zone ?? ""}
+            onChange={(e) => setZone(e.target.value)}
+          />
+        </Field>
+        <Field label={t.queriesPlaceholder}>
+          <Input
+            type="number"
+            value={queries ?? String(cfg.data?.queries_per_scan ?? "")}
+            onChange={(e) => setQueries(e.target.value)}
+          />
+        </Field>
       </div>
       <Button onClick={() => save.mutate()} disabled={save.isPending || (zone === null && queries === null)}>
         {m.common.save}
       </Button>
-    </Card>
+    </SettingsBlock>
   );
 }
 
@@ -545,11 +541,12 @@ function CopyRow({ value, secret }: { value: string; secret?: boolean }) {
   const { m } = useI18n();
   return (
     <div className="flex items-center gap-2">
-      <code className="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1 text-xs">
+      <code className="min-w-0 flex-1 truncate rounded bg-muted px-2 py-2 text-xs">
         {value}
       </code>
       <Button
-        className="h-7 bg-muted px-2 text-xs text-foreground"
+        variant="secondary"
+        className="shrink-0 px-3"
         onClick={() =>
           navigator.clipboard
             .writeText(value)
@@ -587,48 +584,45 @@ function WebhooksCard() {
   const st = status.data;
   const state = st ? { label: t.states[st.status], variant: WEBHOOK_VARIANT[st.status] } : null;
 
+  const [ask, confirmDialog] = useConfirm();
   const onGenerate = () => {
-    if (
-      st?.configured &&
-      !window.confirm(t.confirmRegenerate)
-    ) {
-      return;
-    }
-    generate.mutate();
+    if (st?.configured) {
+      ask({ text: t.confirmRegenerate, action: t.generateNew, danger: true, run: () => generate.mutate() });
+    } else generate.mutate();
   };
 
   return (
-    <Card className="space-y-3">
-      <div className="flex items-center justify-between">
-        <CardTitle>{t.title}</CardTitle>
-        {state && <Badge variant={state.variant}>{state.label}</Badge>}
-      </div>
-      <CardDescription>{t.description}</CardDescription>
-
+    <SettingsBlock
+      title={t.title}
+      hint={t.description}
+      badge={state && <Badge variant={state.variant}>{state.label}</Badge>}
+    >
       {status.isLoading ? (
         <Skeleton className="h-16 w-full" />
       ) : st ? (
         <>
           {st.configured && (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               {t.lastNotice}{" "}
-              {st.last_accepted_at ? dateTime(st.last_accepted_at) : t.noneYet} ·{" "}
+              {st.last_accepted_at ? stamp(st.last_accepted_at) : t.noneYet} ·{" "}
               {t.stats(st.counts_7d.accepted, st.counts_7d.rejected, st.counts_7d.failed)}
             </p>
           )}
 
           {line ? (
-            <div className="space-y-1.5 rounded-md border border-accent/40 p-2">
-              <p className="text-xs font-medium">{t.copyNow}</p>
+            <div className="space-y-2 rounded-md bg-accent-subtle p-3">
+              <p className="text-sm font-semibold text-accent">{t.copyNow}</p>
               <CopyRow value={line} secret />
             </div>
           ) : (
-            <Button onClick={onGenerate} disabled={generate.isPending}>
+            <Button variant={st.configured ? "secondary" : "primary"} onClick={onGenerate} disabled={generate.isPending}>
               {st.configured ? t.generateNew : t.generate}
             </Button>
           )}
 
-          <ol className="list-decimal space-y-1.5 pl-5 text-xs text-muted-foreground">
+          <details open={st.status !== "active"} className="text-sm">
+          <summary className="min-h-10 cursor-pointer py-2 font-semibold">{t.howTo}</summary>
+          <ol className="list-decimal space-y-2 pl-5 text-muted-foreground">
             <li>{t.step1}</li>
             <li>
               {t.step2Open} <strong>Settings → Properties → Access</strong>{t.step2Section}{" "}
@@ -648,11 +642,13 @@ function WebhooksCard() {
             </li>
             <li>{t.step6(t.states.active)}</li>
           </ol>
+          </details>
         </>
       ) : (
         <p className="text-sm text-danger">{t.loadError}</p>
       )}
-    </Card>
+      {confirmDialog}
+    </SettingsBlock>
   );
 }
 
@@ -673,25 +669,24 @@ function MinPriceCard() {
     onError: (e: Error) => toast.error(e.message),
   });
   const current = q.data?.min_price;
-  const parsed = Number(value.replace(/[^\d]/g, ""));
+  const parsed = Number(value);
   return (
-    <Card className="space-y-2">
-      <CardTitle>{t.title}</CardTitle>
-      <CardDescription>{t.description}</CardDescription>
-      <p className="text-sm">{current ? t.current(formatCOP(current)) : t.none}</p>
-      <div className="flex gap-2">
-        <Input
-          inputMode="numeric"
+    <SettingsBlock id="precio-minimo" title={t.title} hint={t.description}>
+      <p className="text-sm font-semibold">{current ? t.current(formatCOP(current)) : t.none}</p>
+      <div className="flex flex-wrap gap-2">
+        <MoneyInput
+          className="w-40"
+          aria-label={t.title}
           placeholder={t.placeholder}
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onValue={setValue}
         />
         <Button onClick={() => save.mutate(parsed)} disabled={save.isPending || !parsed}>
           {m.common.save}
         </Button>
         {current && (
           <Button
-            className="bg-muted text-foreground"
+            variant="secondary"
             onClick={() => save.mutate(null)}
             disabled={save.isPending}
           >
@@ -699,7 +694,7 @@ function MinPriceCard() {
           </Button>
         )}
       </div>
-    </Card>
+    </SettingsBlock>
   );
 }
 
@@ -735,60 +730,64 @@ function PushCard() {
     onError: (e: Error) => toast.error(e.message),
   });
   const list = devices.data ?? [];
+  const [ask, confirmDialog] = useConfirm();
 
   return (
-    <Card className="space-y-3">
-      <div className="flex items-center justify-between">
-        <CardTitle>{t.title}</CardTitle>
-        {status.data && (
+    <SettingsBlock
+      title={t.title}
+      hint={t.description}
+      badge={
+        status.data && (
           <Badge variant={status.data.configured ? "success" : "warning"}>
             {status.data.configured ? t.configured : m.settings.secrets.notConfigured}
           </Badge>
-        )}
-      </div>
-      <CardDescription>{t.description}</CardDescription>
+        )
+      }
+    >
       {status.data && !status.data.configured && (
-        <p className="rounded-md border border-accent/40 bg-accent-subtle p-2 text-xs">{t.notConfigured}</p>
+        <p className="rounded-md bg-accent-subtle px-3 py-2 text-sm text-accent">{t.notConfigured}</p>
       )}
       {devices.isLoading ? (
         <Skeleton className="h-12 w-full" />
       ) : list.length === 0 ? (
-        <p className="text-xs text-muted-foreground">{t.noDevices}</p>
+        <p className="text-sm text-muted-foreground">{t.noDevices}</p>
       ) : (
-        <ul className="space-y-2">
+        <ul className={ROWS}>
           {list.map((d) => (
-            <li key={d.id} className="rounded-md border border-border p-2 text-xs">
+            <li key={d.id} className="py-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-medium">
+                <span className="font-semibold">
                   {d.model || (d.platform === "ios" ? "iPhone" : "Android")}
                   {d.app_version && (
                     <span className="ml-1 font-normal text-muted-foreground">· {t.androidVersion(d.app_version)}</span>
                   )}
                 </span>
-                <button
-                  type="button"
-                  className="text-muted-foreground hover:text-danger"
-                  onClick={() => window.confirm(t.confirmRemove) && remove.mutate(d.id)}
+                <Button
+                  variant="ghost"
+                  className="-mr-2 px-2 text-danger hover:bg-danger-subtle"
+                  onClick={() => ask({ text: t.confirmRemove, action: t.remove, danger: true, run: () => remove.mutate(d.id) })}
                 >
                   {t.remove}
-                </button>
+                </Button>
               </div>
-              <p className="mt-0.5 text-muted-foreground">
-                {t.lastSeen(dateTime(d.last_seen_at))}
+              <p className="text-xs text-muted-foreground">
+                {t.lastSeen(stamp(d.last_seen_at))}
                 {!d.enabled && <span className="text-accent"> · {t.disabled}</span>}
               </p>
-              <div className="mt-1.5 flex flex-wrap gap-4">
-                <label className="flex items-center gap-1.5">
+              <div className="flex flex-wrap gap-x-5">
+                <label className="flex min-h-10 items-center gap-2">
                   <input
                     type="checkbox"
+                    className="h-4 w-4"
                     checked={d.notify_bookings}
                     onChange={(e) => update.mutate({ id: d.id, notify_bookings: e.target.checked })}
                   />
                   {t.bookings}
                 </label>
-                <label className="flex items-center gap-1.5">
+                <label className="flex min-h-10 items-center gap-2">
                   <input
                     type="checkbox"
+                    className="h-4 w-4"
                     checked={d.notify_suggestions}
                     onChange={(e) => update.mutate({ id: d.id, notify_suggestions: e.target.checked })}
                   />
@@ -800,74 +799,110 @@ function PushCard() {
           ))}
         </ul>
       )}
-      <Button onClick={() => test.mutate()} disabled={test.isPending || list.length === 0}>
+      <Button variant="secondary" onClick={() => test.mutate()} disabled={test.isPending || list.length === 0}>
         {t.test}
       </Button>
-    </Card>
+      {confirmDialog}
+    </SettingsBlock>
   );
 }
+
+const GROUPS = ["account", "prices", "replies", "events", "phone", "connection", "keys", "data"] as const;
 
 export default function SettingsPage() {
   const { m } = useI18n();
   const t = m.settings;
   const [unitTypeId] = useActiveUnit();
+  const units = useUnits();
+  const unit = units.data?.find((u) => u.id === unitTypeId);
   const test = useMutation({ mutationFn: () => api.testConnection() });
 
+  // Enlaces directos (#precio-minimo): los tramos crecen al llegar sus datos, así que se vuelve a
+  // bajar cuando terminan de cargar.
+  useEffect(() => {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (!id) return;
+    const go = () => document.getElementById(id)?.scrollIntoView();
+    go();
+    const timer = setTimeout(go, 700);
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
-    <div className="mx-auto max-w-xl space-y-4">
+    <div className="mx-auto max-w-4xl">
       <h1 className="text-2xl font-bold">{t.title}</h1>
+      <div className="mt-5 grid grid-cols-1 gap-x-10 gap-y-6 lg:grid-cols-[11rem_minmax(0,1fr)]">
+        <nav aria-label={t.sections} className="lg:sticky lg:top-8 lg:self-start">
+          <ul className="flex flex-wrap gap-x-5 lg:flex-col">
+            {GROUPS.map((g) => (
+              <li key={g}>
+                <a href={`#${g}`} className="inline-flex min-h-10 items-center text-sm font-semibold text-primary hover:underline">
+                  {t.groups[g]}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
 
-      <AccountCard />
+        {/* Todo queda montado: aquí hay una clave que solo se muestra una vez y campos a medio llenar. */}
+        <div className="min-w-0 space-y-9">
+          <SettingsGroup id="account" title={t.groups.account}>
+            <AccountCard />
+            <UsageCard />
+            {unit && (
+              <SettingsBlock title={t.prefs.title} hint={t.prefs.activeUnit(unit.name)} />
+            )}
+          </SettingsGroup>
 
-      <OfflineCard />
-      <DigestCard />
+          <SettingsGroup id="prices" title={t.groups.prices}>
+            <MinPriceCard />
+            <MinStayCard />
+            <ChannelOffsetsCard />
+          </SettingsGroup>
 
-      <UsageCard />
+          <SettingsGroup id="replies" title={t.groups.replies}>
+            <HostFactsCard />
+          </SettingsGroup>
 
-      <Card className="space-y-2">
-        <CardTitle>{t.beds24.title}</CardTitle>
-        <CardDescription>{t.beds24.description}</CardDescription>
-        <div className="flex items-center gap-2">
-          <Button onClick={() => test.mutate()} disabled={test.isPending}>
-            {t.beds24.check}
-          </Button>
-          {test.data && (
-            <Badge variant={test.data.status === "connected" ? "success" : "warning"}>
-              {t.beds24.status[test.data.status] ?? test.data.status}
-            </Badge>
-          )}
+          <SettingsGroup id="events" title={t.groups.events}>
+            <AreaEventsCard />
+            <EventSourcesCard />
+            <PoisCard />
+            <ScanConfigCard />
+          </SettingsGroup>
+
+          <SettingsGroup id="phone" title={t.groups.phone}>
+            <PushCard />
+            <DigestCard />
+          </SettingsGroup>
+
+          <SettingsGroup id="connection" title={t.groups.connection}>
+            <OfflineCard />
+            <SettingsBlock title={t.beds24.title} hint={t.beds24.description}>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button variant="secondary" onClick={() => test.mutate()} disabled={test.isPending}>
+                  {t.beds24.check}
+                </Button>
+                {test.data && (
+                  <Badge variant={test.data.status === "connected" ? "success" : "warning"}>
+                    {t.beds24.status[test.data.status] ?? test.data.status}
+                  </Badge>
+                )}
+              </div>
+            </SettingsBlock>
+            <WebhooksCard />
+          </SettingsGroup>
+
+          <SettingsGroup id="keys" title={t.groups.keys}>
+            <SecretsCard />
+            <SettingsBlock title={t.llm.title} hint={t.llm.description} />
+          </SettingsGroup>
+
+          <SettingsGroup id="data" title={t.groups.data}>
+            <DataCard />
+          </SettingsGroup>
         </div>
-      </Card>
-
-      <WebhooksCard />
-
-      <PushCard />
-
-      <MinPriceCard />
-
-      <MinStayCard />
-      <HostFactsCard />
-      <EventSourcesCard />
-      <AreaEventsCard />
-      <ChannelOffsetsCard />
-
-      <PoisCard />
-
-      <ScanConfigCard />
-
-      <SecretsCard />
-
-      <Card className="space-y-1">
-        <CardTitle>{t.llm.title}</CardTitle>
-        <CardDescription>{t.llm.description}</CardDescription>
-      </Card>
-
-      <Card className="space-y-1">
-        <CardTitle>{t.prefs.title}</CardTitle>
-        <CardDescription>{t.prefs.activeUnit(unitTypeId)}</CardDescription>
-      </Card>
-
-      <DataCard />
+      </div>
     </div>
   );
 }

@@ -4,11 +4,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardTitle } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { ROWS, SettingsBlock } from "@/components/ui/settings-block";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import type { EventSource, EventSourceList } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 const KEY = ["event-sources"];
 
@@ -28,6 +31,7 @@ export function EventSourcesCard() {
   const q = useQuery({ queryKey: KEY, queryFn: () => api.listEventSources() });
   const [url, setUrl] = useState("");
   const [label, setLabel] = useState("");
+  const [ask, confirmDialog] = useConfirm();
   const done = (msg: string) => (data: EventSourceList) => {
     qc.setQueryData(KEY, data);
     toast.success(msg);
@@ -46,18 +50,14 @@ export function EventSourcesCard() {
   const d = q.data;
   const full = d ? d.sources.length >= d.max : false;
   return (
-    <Card className="space-y-3">
-      <div>
-        <CardTitle>{t.title}</CardTitle>
-        <CardDescription>{t.hint}</CardDescription>
-      </div>
-      {d && d.sources.length === 0 && <p className="text-xs text-muted-foreground">{t.empty}</p>}
-      <ul className="space-y-2">
+    <SettingsBlock title={t.title} hint={t.hint}>
+      {d && d.sources.length === 0 && <p className="text-sm text-muted-foreground">{t.empty}</p>}
+      <ul className={cn(ROWS, "empty:hidden")}>
         {d?.sources.map((s) => (
-          <li key={s.id} className="rounded-xl border border-border p-2 text-sm">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <a href={s.url} target="_blank" rel="noopener noreferrer" className="font-medium underline-offset-2 hover:underline">
+          <li key={s.id} className="py-2.5">
+            <div className="flex flex-wrap items-start justify-between gap-x-3">
+              <div className="min-w-0 flex-1 basis-56">
+                <a href={s.url} target="_blank" rel="noopener noreferrer" className="font-semibold underline-offset-2 hover:underline">
                   {s.label || host(s.url)}
                 </a>
                 <p className={`text-xs ${s.status === "blocked" || s.status === "error" ? "text-danger" : "text-muted-foreground"}`}>
@@ -65,13 +65,13 @@ export function EventSourcesCard() {
                   {s.last_read_at ? ` · ${t.lastRead(fmt(s.last_read_at))}` : ""}
                 </p>
               </div>
-              <div className="flex shrink-0 gap-1">
-                <Button variant="ghost" className="h-8 px-2 text-xs" disabled={!s.can_read || read.isPending}
+              <div className="-mx-2 flex shrink-0">
+                <Button variant="ghost" className="px-2" disabled={!s.can_read || read.isPending}
                   onClick={() => read.mutate(s.id)}>
                   {t.readNow}
                 </Button>
-                <Button variant="ghost" className="h-8 px-2 text-xs text-danger" disabled={remove.isPending}
-                  onClick={() => { if (window.confirm(t.confirmRemove)) remove.mutate(s.id); }}>
+                <Button variant="ghost" className="px-2 text-danger hover:bg-danger-subtle" disabled={remove.isPending}
+                  onClick={() => ask({ text: t.confirmRemove, action: t.remove, danger: true, run: () => remove.mutate(s.id) })}>
                   {t.remove}
                 </Button>
               </div>
@@ -80,11 +80,15 @@ export function EventSourcesCard() {
         ))}
       </ul>
       {!full && (
-        <div className="space-y-2">
-          <Input type="url" inputMode="url" placeholder={t.urlPlaceholder} value={url} maxLength={500}
-            onChange={(e) => setUrl(e.target.value)} aria-label={t.title} />
-          <Input placeholder={t.labelPlaceholder} value={label} maxLength={120}
-            onChange={(e) => setLabel(e.target.value)} aria-label={t.labelPlaceholder} />
+        <div className="space-y-4">
+          <Field label={t.urlLabel}>
+            <Input type="url" inputMode="url" placeholder={t.urlPlaceholder} value={url} maxLength={500}
+              onChange={(e) => setUrl(e.target.value)} />
+          </Field>
+          <Field label={t.nameLabel}>
+            <Input placeholder={t.labelPlaceholder} value={label} maxLength={120}
+              onChange={(e) => setLabel(e.target.value)} />
+          </Field>
           <div className="flex items-center justify-between gap-2">
             <Button onClick={() => create.mutate()} disabled={create.isPending || !url.trim()}>
               {create.isPending ? t.adding : t.add}
@@ -94,6 +98,7 @@ export function EventSourcesCard() {
         </div>
       )}
       <p className="text-xs text-muted-foreground">{t.note}</p>
-    </Card>
+      {confirmDialog}
+    </SettingsBlock>
   );
 }

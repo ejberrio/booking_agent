@@ -7,11 +7,12 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardTitle } from "@/components/ui/card";
+import { Card, CardDescription } from "@/components/ui/card";
+import { Field, SELECT } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
-import { dateTime } from "@/lib/format";
+import { stamp } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { Beds24Rooms } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -108,102 +109,110 @@ export default function ConnectPage() {
     });
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
+    <div className="mx-auto max-w-2xl space-y-6">
       <div>
         <h1 className="text-2xl font-bold">{t.title}</h1>
-        <p className="text-sm text-muted-foreground">{t.intro}</p>
+        {!(connected && step === null) && (
+          <p className="mt-1 max-w-prose text-sm text-muted-foreground">{t.intro}</p>
+        )}
       </div>
-      {c.sandbox && <p className="rounded-md bg-accent-subtle p-2 text-xs text-accent">{t.sandbox}</p>}
+      {c.sandbox && <p className="rounded-md bg-accent-subtle px-3 py-2 text-sm text-accent">{t.sandbox}</p>}
 
-      <ol className="flex flex-wrap gap-2 text-xs">
-        {t.steps.map((label, i) => (
-          <li key={label}
-            className={cn("rounded-full border px-2 py-0.5", current === i + 1
-              ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground")}>
-            {i + 1}. {label}
-          </li>
-        ))}
-      </ol>
+      {/* Los pasos solo mientras se conecta; ya conectado estorban. */}
+      {!(connected && step === null) && (
+        <ol className="grid grid-cols-4 gap-2 text-sm">
+          {t.steps.map((label, i) => (
+            <li key={label} aria-current={current === i + 1 ? "step" : undefined}
+              className={cn("border-t-4 pt-2", i + 1 <= current ? "border-primary" : "border-border",
+                current === i + 1 ? "font-semibold" : "text-muted-foreground")}>
+              <span className="tabular-nums">{i + 1}</span>
+              <span className={cn("ml-1.5", current !== i + 1 && "sr-only sm:not-sr-only sm:ml-1.5")}>{label}</span>
+            </li>
+          ))}
+        </ol>
+      )}
 
       {connected && step === null && (
-        <Card className="space-y-3">
+        <Card className="space-y-4">
           <div className="flex items-center gap-2">
-            <CardTitle>{t.connected.title}</CardTitle>
+            <h2 className="text-lg font-bold">{t.connected.title}</h2>
             <Badge variant="success">{t.statuses.connected}</Badge>
           </div>
           {c.last_verified_at && (
-            <CardDescription>{t.connected.since(dateTime(c.last_verified_at, lang))}</CardDescription>
+            <CardDescription>{t.connected.since(stamp(c.last_verified_at, lang))}</CardDescription>
           )}
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => loadRooms.mutate()} disabled={loadRooms.isPending}>{t.connected.change}</Button>
-            <Button className="bg-muted text-foreground" onClick={() => { setStep(4); importRemote.mutate(); }}>
+            <Button variant="secondary" onClick={() => { setStep(4); importRemote.mutate(); }}>
               {t.connected.reimport}
             </Button>
-            <Button className="bg-muted text-foreground" onClick={() => setStep(1)}>{t.connected.reconnect}</Button>
+            <Button variant="secondary" onClick={() => setStep(1)}>{t.connected.reconnect}</Button>
           </div>
         </Card>
       )}
 
       {current === 1 && (!connected || step === 1) && (
-        <Card className="space-y-3">
-          <CardTitle>{t.step1.title}</CardTitle>
+        <Card className="space-y-4">
+          <h2 className="text-lg font-bold">{t.step1.title}</h2>
           <a href={BEDS24_URL} target="_blank" rel="noreferrer"
-            className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
-            {t.step1.open} <ExternalLink className="h-3.5 w-3.5" />
+            className="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
+            {t.step1.open} <ExternalLink size={14} aria-hidden />
           </a>
           <p className="text-sm">{t.step1.path}</p>
           <p className="text-sm text-muted-foreground">{t.step1.perms}</p>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <PermList title={t.step1.read} items={READ} copy={t.step1.copy} copied={t.step1.copied} />
             <PermList title={t.step1.write} items={WRITE} copy={t.step1.copy} copied={t.step1.copied} />
           </div>
-          <p className="text-xs text-accent">{t.step1.expires}</p>
-          <details className="rounded-md border border-border p-3 text-sm">
-            <summary className="cursor-pointer font-medium">{t.guideTitle}</summary>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
+          <p className="text-sm text-accent">{t.step1.expires}</p>
+          <details className="border-y border-border text-sm">
+            <summary className="min-h-11 cursor-pointer py-3 font-semibold">{t.guideTitle}</summary>
+            <ul className="list-disc space-y-2 pl-5 text-muted-foreground">
               {t.guideItems.map((g) => <li key={g}>{g}</li>)}
             </ul>
-            <div className="mt-2 flex flex-wrap gap-3 text-xs">
-              <a href={GUIDE.airbnb} target="_blank" rel="noreferrer" className="text-primary hover:underline">{t.guideLinks.airbnb}</a>
-              <a href={GUIDE.booking} target="_blank" rel="noreferrer" className="text-primary hover:underline">{t.guideLinks.booking}</a>
+            <div className="flex flex-wrap gap-x-5 gap-y-1 py-3">
+              <a href={GUIDE.airbnb} target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">{t.guideLinks.airbnb}</a>
+              <a href={GUIDE.booking} target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">{t.guideLinks.booking}</a>
             </div>
           </details>
           <div className="flex flex-wrap items-center gap-3">
             <Button onClick={() => setStep(2)}>{t.step1.next}</Button>
-
+            {connected && <Button variant="secondary" onClick={() => setStep(null)}>{m.common.cancel}</Button>}
           </div>
         </Card>
       )}
 
       {current === 2 && (
-        <Card className="space-y-3">
-          <CardTitle>{t.step2.title}</CardTitle>
-          <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder={t.step2.placeholder}
-            autoComplete="off" spellCheck={false} />
+        <Card className="space-y-4">
+          <h2 className="text-lg font-bold">{t.step2.title}</h2>
+          <Field label={t.step2.placeholder}>
+            <Input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" spellCheck={false}
+              autoCapitalize="none" />
+          </Field>
           <div className="flex gap-2">
             <Button onClick={() => redeem.mutate()} disabled={!code.trim() || redeem.isPending}>
               {redeem.isPending ? t.step2.validating : t.step2.validate}
             </Button>
-            <Button className="bg-muted text-foreground" onClick={() => setStep(1)}>{t.step2.back}</Button>
+            <Button variant="secondary" onClick={() => setStep(1)}>{t.step2.back}</Button>
           </div>
         </Card>
       )}
 
       {current === 3 && rooms && (
-        <Card className="space-y-3">
-          <CardTitle>{t.step3.title}</CardTitle>
+        <Card className="space-y-4">
+          <h2 className="text-lg font-bold">{t.step3.title}</h2>
           <CardDescription>{t.step3.hint}</CardDescription>
-          <ul className="space-y-3">
+          <ul className="divide-y divide-border border-y border-border">
             {rooms.properties.map((p) => (
-              <li key={p.id} className={cn("rounded-md border border-border p-3", p.taken && "opacity-60")}>
-                <p className="text-sm font-medium">
+              <li key={p.id} className={cn("py-3", p.taken && "text-muted-foreground")}>
+                <p className="text-sm font-semibold">
                   {p.name} <span className="text-xs font-normal text-muted-foreground">· {p.currency}</span>
                 </p>
                 {p.taken && <p className="text-xs text-accent">{t.step3.taken}</p>}
-                <div className="mt-2 space-y-1">
+                <div className="mt-1">
                   {p.rooms.map((r) => (
-                    <label key={r.id} className="flex items-center gap-2 text-sm">
-                      <input type="checkbox" disabled={p.taken} checked={!p.taken && picked.has(r.id)}
+                    <label key={r.id} className="flex min-h-10 items-center gap-2 text-sm">
+                      <input type="checkbox" className="h-4 w-4 shrink-0" disabled={p.taken} checked={!p.taken && picked.has(r.id)}
                         onChange={() => toggle(r.id)} />
                       <span>{r.name}</span>
                       <span className="text-xs text-muted-foreground">· {t.step3.units(r.units)}</span>
@@ -214,30 +223,32 @@ export default function ConnectPage() {
             ))}
           </ul>
           {(rooms.manual_units ?? []).length > 0 && (
-            <div className="space-y-2 rounded-md border border-primary/40 p-3">
-              <p className="text-sm font-medium">{t.link.title}</p>
-              <p className="text-xs text-muted-foreground">{t.link.hint}</p>
+            <div className="space-y-3">
+              <h3 className="font-bold">{t.link.title}</h3>
+              <p className="text-sm text-muted-foreground">{t.link.hint}</p>
               {(rooms.manual_units ?? []).map((u) => (
-                <label key={u.id} className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="min-w-32 font-medium">{u.name}</span>
-                  <select className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                <Field key={u.id} label={u.name}>
+                  <select className={SELECT}
                     value={links[u.id] ?? ""} onChange={(e) => setLinks((l) => ({ ...l, [u.id]: e.target.value }))}>
                     <option value="">{t.link.pick}</option>
                     {rooms.properties.filter((p) => !p.taken).flatMap((p) => p.rooms
                       .filter((r) => picked.has(r.id))
                       .map((r) => <option key={r.id} value={r.id}>{p.name} · {r.name}</option>))}
                   </select>
-                </label>
+                </Field>
               ))}
             </div>
           )}
-          <Button onClick={() => save.mutate()} disabled={save.isPending || picked.size === 0}>{t.step3.save}</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => save.mutate()} disabled={save.isPending || picked.size === 0}>{t.step3.save}</Button>
+            {connected && <Button variant="secondary" onClick={() => setStep(null)}>{m.common.cancel}</Button>}
+          </div>
         </Card>
       )}
 
       {current === 4 && step === 4 && (
-        <Card className="space-y-3">
-          <CardTitle>{t.step4.title}</CardTitle>
+        <Card className="space-y-4">
+          <h2 className="text-lg font-bold">{t.step4.title}</h2>
           {importRemote.isPending && <p className="text-sm text-muted-foreground">{t.step4.running}</p>}
           {importRemote.data && <p className="text-sm">{t.step4.done(importRemote.data.created)}</p>}
           {importRemote.isError && <p className="text-sm text-danger">{t.step4.failed}</p>}
@@ -253,10 +264,10 @@ export default function ConnectPage() {
 function PermList({ title, items, copy, copied }: { title: string; items: string[]; copy: string; copied: string }) {
   const [done, setDone] = useState(false);
   return (
-    <div className="rounded-md border border-border p-3">
-      <div className="mb-1 flex items-center justify-between">
-        <span className="text-xs font-medium">{title}</span>
-        <button type="button" className="inline-flex items-center gap-1 text-xs text-primary"
+    <div>
+      <div className="flex items-center justify-between border-b border-border">
+        <span className="text-sm font-semibold">{title}</span>
+        <button type="button" className="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(items.join(", "));
@@ -266,10 +277,10 @@ function PermList({ title, items, copy, copied }: { title: string; items: string
               /* sin portapapeles: el texto está a la vista */
             }
           }}>
-          {done ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />} {done ? copied : copy}
+          {done ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />} {done ? copied : copy}
         </button>
       </div>
-      <ul className="text-sm">
+      <ul className="mt-2 space-y-0.5 text-sm">
         {items.map((i) => <li key={i}><code>{i}</code></li>)}
       </ul>
     </div>

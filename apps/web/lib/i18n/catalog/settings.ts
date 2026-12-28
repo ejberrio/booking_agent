@@ -2,6 +2,17 @@
 // tener EXACTAMENTE las mismas claves (TypeScript falla si falta o sobra alguna).
 const es = {
   title: "Configuración",
+  sections: "Secciones",
+  groups: {
+    account: "Cuenta",
+    prices: "Precios",
+    replies: "Respuestas a huéspedes",
+    events: "Eventos de la zona",
+    phone: "Avisos",
+    connection: "Conexión",
+    keys: "Claves y servicios",
+    data: "Datos y privacidad",
+  },
   beds24: {
     title: "Integración Beds24",
     description: "Estado de la conexión con el Channel Manager.",
@@ -40,6 +51,7 @@ const es = {
     step5Press: "). Pulsa",
     step6: (active: string) => `Con el próximo cambio de una reserva, aquí verás "${active}".`,
     loadError: "No se pudo cargar el estado de los avisos.",
+    howTo: "Cómo configurarlo en Beds24",
   },
   push: {
     title: "Notificaciones en el celular",
@@ -99,8 +111,10 @@ const es = {
     deactivate: "Desactivar",
     reactivate: "Reactivar",
     remove: "Borrar",
-    namePlaceholder: "Nombre (p. ej. Daviarena)",
-    notePlaceholder: "Nota (distancia/contexto)",
+    namePlaceholder: "Ej.: Daviarena",
+    notePlaceholder: "Ej.: a 10 minutos",
+    nameLabel: "Nombre",
+    noteLabel: "Nota (opcional)",
     fromLabel: "Desde",
     toLabel: "Hasta",
     add: "Añadir sitio",
@@ -111,7 +125,8 @@ const es = {
     effectiveZone: "Zona efectiva:",
     queriesPerRun: "consultas por corrida:",
     freeQuota: "(el proveedor gratis tiene ~1000 créditos/mes).",
-    zonePlaceholder: "Zona (vacío = ciudad + dirección)",
+    zonePlaceholder: "Vacío = ciudad + dirección",
+    zoneLabel: "Zona",
     queriesPlaceholder: "Consultas por corrida",
     saved: "Configuración del escaneo guardada",
   },
@@ -160,6 +175,9 @@ const es = {
     notConfigured: "sin configurar",
     configured: (hint: string) => `configurado ${hint}`,
     newValuePlaceholder: "Pegar valor nuevo…",
+    newValue: "Valor nuevo",
+    invite: "Código de invitación de Beds24",
+    confirmRemove: (n: string) => `¿Quitar "${n}"? Lo que depende de esta clave dejará de funcionar si no hay otra configurada.`,
     beds24Wizard: "Conectar o reconectar con el asistente",
     advanced: "Avanzado: pegar un token a mano",
     invitePlaceholder: "…o pegar código de invitación de Beds24",
@@ -183,7 +201,7 @@ const es = {
   },
   prefs: {
     title: "Preferencias",
-    activeUnit: (unit: number) => `Unidad activa: ${unit} (se ajusta en Conexión).`,
+    activeUnit: (unit: string) => `Unidad activa: ${unit}. Se cambia en Calendario.`,
   },
 };
 
@@ -191,6 +209,17 @@ type Shape = typeof es;
 
 const en: Shape = {
   title: "Settings",
+  sections: "Sections",
+  groups: {
+    account: "Account",
+    prices: "Prices",
+    replies: "Guest replies",
+    events: "Local events",
+    phone: "Notifications",
+    connection: "Connection",
+    keys: "Keys and services",
+    data: "Data and privacy",
+  },
   beds24: {
     title: "Beds24 integration",
     description: "Connection status with the Channel Manager.",
@@ -229,6 +258,7 @@ const en: Shape = {
     step5Press: "). Click",
     step6: (active: string) => `On the next booking change, you'll see "${active}" here.`,
     loadError: "Couldn't load the notification status.",
+    howTo: "How to set it up in Beds24",
   },
   push: {
     title: "Phone notifications",
@@ -288,8 +318,10 @@ const en: Shape = {
     deactivate: "Deactivate",
     reactivate: "Reactivate",
     remove: "Delete",
-    namePlaceholder: "Name (e.g. Daviarena)",
-    notePlaceholder: "Note (distance/context)",
+    namePlaceholder: "E.g.: Daviarena",
+    notePlaceholder: "E.g.: 10 minutes away",
+    nameLabel: "Name",
+    noteLabel: "Note (optional)",
     fromLabel: "From",
     toLabel: "To",
     add: "Add place",
@@ -300,7 +332,8 @@ const en: Shape = {
     effectiveZone: "Effective area:",
     queriesPerRun: "searches per run:",
     freeQuota: "(the free provider has ~1,000 credits/month).",
-    zonePlaceholder: "Area (empty = city + address)",
+    zonePlaceholder: "Empty = city + address",
+    zoneLabel: "Area",
     queriesPlaceholder: "Searches per run",
     saved: "Scan settings saved",
   },
@@ -349,6 +382,9 @@ const en: Shape = {
     notConfigured: "not configured",
     configured: (hint: string) => `configured ${hint}`,
     newValuePlaceholder: "Paste new value…",
+    newValue: "New value",
+    invite: "Beds24 invite code",
+    confirmRemove: (n: string) => `Remove "${n}"? Whatever depends on this key stops working unless another one is configured.`,
     beds24Wizard: "Connect or reconnect with the wizard",
     advanced: "Advanced: paste a token manually",
     invitePlaceholder: "…or paste a Beds24 invite code",
@@ -372,12 +408,23 @@ const en: Shape = {
   },
   prefs: {
     title: "Preferences",
-    activeUnit: (unit: number) => `Active unit: ${unit} (change it in Connection).`,
+    activeUnit: (unit: string) => `Active unit: ${unit}. Change it in Calendar.`,
   },
 };
 
 const pt: Shape = {
   title: "Configurações",
+  sections: "Seções",
+  groups: {
+    account: "Conta",
+    prices: "Preços",
+    replies: "Respostas aos hóspedes",
+    events: "Eventos da região",
+    phone: "Avisos",
+    connection: "Conexão",
+    keys: "Chaves e serviços",
+    data: "Dados e privacidade",
+  },
   beds24: {
     title: "Integração Beds24",
     description: "Status da conexão com o Channel Manager.",
@@ -416,6 +463,7 @@ const pt: Shape = {
     step5Press: "). Clique em",
     step6: (active: string) => `Na próxima alteração de uma reserva, você verá "${active}" aqui.`,
     loadError: "Não foi possível carregar o status dos avisos.",
+    howTo: "Como configurar no Beds24",
   },
   push: {
     title: "Notificações no celular",
@@ -475,8 +523,10 @@ const pt: Shape = {
     deactivate: "Desativar",
     reactivate: "Reativar",
     remove: "Excluir",
-    namePlaceholder: "Nome (ex.: Daviarena)",
-    notePlaceholder: "Nota (distância/contexto)",
+    namePlaceholder: "Ex.: Daviarena",
+    notePlaceholder: "Ex.: a 10 minutos",
+    nameLabel: "Nome",
+    noteLabel: "Nota (opcional)",
     fromLabel: "De",
     toLabel: "Até",
     add: "Adicionar local",
@@ -487,7 +537,8 @@ const pt: Shape = {
     effectiveZone: "Zona efetiva:",
     queriesPerRun: "consultas por execução:",
     freeQuota: "(o provedor gratuito tem ~1.000 créditos/mês).",
-    zonePlaceholder: "Zona (vazio = cidade + endereço)",
+    zonePlaceholder: "Vazio = cidade + endereço",
+    zoneLabel: "Região",
     queriesPlaceholder: "Consultas por execução",
     saved: "Configuração da varredura salva",
   },
@@ -536,6 +587,9 @@ const pt: Shape = {
     notConfigured: "não configurado",
     configured: (hint: string) => `configurado ${hint}`,
     newValuePlaceholder: "Colar novo valor…",
+    newValue: "Novo valor",
+    invite: "Código de convite do Beds24",
+    confirmRemove: (n: string) => `Remover "${n}"? O que depende desta chave deixa de funcionar se não houver outra configurada.`,
     beds24Wizard: "Conectar ou reconectar com o assistente",
     advanced: "Avançado: colar um token manualmente",
     invitePlaceholder: "…ou colar código de convite do Beds24",
@@ -559,7 +613,7 @@ const pt: Shape = {
   },
   prefs: {
     title: "Preferências",
-    activeUnit: (unit: number) => `Unidade ativa: ${unit} (ajuste em Conexão).`,
+    activeUnit: (unit: string) => `Unidade ativa: ${unit}. Altere em Calendário.`,
   },
 };
 

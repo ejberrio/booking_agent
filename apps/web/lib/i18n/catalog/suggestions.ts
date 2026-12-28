@@ -55,7 +55,7 @@ const es = {
   minPriceNote: (price: string) =>
     `Precio mínimo por noche: ${price} (se respeta incluso con los descuentos del celular).`,
   noMinPrice: "Sin precio mínimo configurado: las bajadas solo respetan el tope del motor (−15 %).",
-  setMinPrice: "Configurar en Ajustes",
+  setMinPrice: "Configurarlo ahora",
   promoExplain: "Las bajadas se publican como promoción temporal en Booking.com y Airbnb; el precio base no cambia.",
   conditionalDeals: (list: string) => `Además pueden sumarse descuentos condicionales: ${list}.`,
   overlapsWarn: (list: string) =>
