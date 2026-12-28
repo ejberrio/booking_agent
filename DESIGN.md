@@ -43,3 +43,12 @@ identidad en versión de trabajo: ver "Panel del anfitrión" abajo.
 - **Cambio de precio:** `PriceChange` en todos los "antes y después".
 - El calendario se adapta al ancho de su contenedor (`@container`), porque también vive en el
   Dashboard.
+
+## Mensajes, Chat y Registro (061)
+
+- **Lista y detalle:** `SplitPanel`, `SplitRow` y `SplitHeader` (`components/ui/split-panel.tsx`), una
+  tarjeta partida en dos según el ancho de su `@container`. Fila activa con `bg-primary-subtle`.
+- **Datos por revisar:** se leen como ficha (`GuestSummary`), nunca como formulario deshabilitado.
+- **Fechas de mensajes:** `clock`, `dayLabel` y `whenShort`; sin segundos.
+- **Canal:** `channelName` (`lib/channel.ts`).
+- **Campos en celular:** 16 px, para que iPhone no acerque la pantalla.

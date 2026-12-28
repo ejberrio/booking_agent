@@ -11,6 +11,7 @@ import { PanelSection } from "@/components/calendar/panel-section";
 import type { BookingView, CalendarNote } from "@/lib/types";
 import { api } from "@/lib/api";
 import { shortRange } from "@/lib/format";
+import { channelName } from "@/lib/channel";
 import { useI18n } from "@/lib/i18n";
 
 interface Props {
@@ -25,11 +26,6 @@ interface Props {
  *  notas del host (memoria local — nunca tocan el Channel Manager). */
 export function DayInfoPanel({ unitTypeId, selection, bookings, notes, canMessage }: Props) {
   const { m, lang } = useI18n();
-  const CHANNEL_NAMES: Record<string, string> = {
-    booking: "Booking.com",
-    airbnb: "Airbnb",
-    direct: m.calendar.channelDirect,
-  };
   const qc = useQueryClient();
   const refresh = () => qc.invalidateQueries({ queryKey: ["calendar-notes"] });
   const onError = (e: Error) => toast.error(e.message);
@@ -85,7 +81,7 @@ export function DayInfoPanel({ unitTypeId, selection, bookings, notes, canMessag
                     {b.guest_name ?? <span className="text-muted-foreground">{m.calendar.noGuestName}</span>}
                   </span>
                   <Badge variant={b.source === "host" ? "default" : "muted"}>
-                    {b.source === "host" ? m.calendar.direct.badge : (CHANNEL_NAMES[b.channel] ?? b.channel)}
+                    {b.source === "host" ? m.calendar.direct.badge : channelName(m, b.channel)}
                   </Badge>
                 </div>
                 <p className="text-muted-foreground">

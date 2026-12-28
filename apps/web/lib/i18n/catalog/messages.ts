@@ -21,7 +21,7 @@ const es = {
     "La IA propone un borrador sin ver nombres, correos ni teléfonos. Revísalo y complétalo antes de enviar: nada se envía solo.",
   cantReply: "Esta reserva no es de Airbnb ni Booking.com: respóndela por su canal.",
   back: "Volver",
-  stay: (from: string, to: string) => `${from} → ${to}`,
+  stay: (from: string, to: string) => `${from} – ${to}`,
 };
 
 type Shape = typeof es;
@@ -48,7 +48,7 @@ const en: Shape = {
     "The AI drafts a reply without seeing names, emails or phone numbers. Review and complete it before sending: nothing is sent automatically.",
   cantReply: "This booking isn't from Airbnb or Booking.com: reply through its channel.",
   back: "Back",
-  stay: (from: string, to: string) => `${from} → ${to}`,
+  stay: (from: string, to: string) => `${from} – ${to}`,
 };
 
 const pt: Shape = {
@@ -73,7 +73,7 @@ const pt: Shape = {
     "A IA sugere um rascunho sem ver nomes, e-mails nem telefones. Revise e complete antes de enviar: nada é enviado sozinho.",
   cantReply: "Esta reserva não é do Airbnb nem do Booking.com: responda pelo canal dela.",
   back: "Voltar",
-  stay: (from: string, to: string) => `${from} → ${to}`,
+  stay: (from: string, to: string) => `${from} – ${to}`,
 };
 
 const catalog = { es, en, pt };

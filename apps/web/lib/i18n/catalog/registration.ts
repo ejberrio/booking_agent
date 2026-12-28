@@ -111,7 +111,7 @@ const es = {
   } as Record<string, string>,
   guest: {
     title: "Registro de huéspedes",
-    stay: (unit: string, from: string, to: string) => `${unit} · ${from} → ${to}`,
+    stay: (unit: string, from: string, to: string) => `${unit} · ${from} – ${to}`,
     intro:
       "La ley colombiana exige registrar a todos los huéspedes ante el Ministerio de Comercio (TRA) y, si son extranjeros, ante Migración Colombia. Toma unos 2 minutos.",
     already: "Ya recibimos tus datos. Si necesitas corregir algo, puedes enviarlos de nuevo.",
@@ -240,7 +240,7 @@ const en: Shape = {
   },
   guest: {
     title: "Guest registration",
-    stay: (unit: string, from: string, to: string) => `${unit} · ${from} → ${to}`,
+    stay: (unit: string, from: string, to: string) => `${unit} · ${from} – ${to}`,
     intro:
       "Colombian law requires registering every guest with the Ministry of Commerce (TRA) and, for foreigners, with Migración Colombia. It takes about 2 minutes.",
     already: "We already received your details. If you need to correct something, you can send them again.",
@@ -367,7 +367,7 @@ const pt: Shape = {
   },
   guest: {
     title: "Registro de hóspedes",
-    stay: (unit: string, from: string, to: string) => `${unit} · ${from} → ${to}`,
+    stay: (unit: string, from: string, to: string) => `${unit} · ${from} – ${to}`,
     intro:
       "A lei colombiana exige registrar todos os hóspedes no Ministério do Comércio (TRA) e, se forem estrangeiros, na Migración Colombia. Leva uns 2 minutos.",
     already: "Já recebemos seus dados. Se precisar corrigir algo, pode enviá-los de novo.",

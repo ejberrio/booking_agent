@@ -2,13 +2,14 @@
 // tener EXACTAMENTE las mismas claves (TypeScript falla si falta o sobra alguna).
 const es = {
   title: "Chat del agente",
-  greeting: "Hola 👋 Pregúntame por precios o pídeme cambios; propongo y tú confirmas.",
+  greeting: "Hola. Pregúntame por precios o pídeme cambios; propongo y tú confirmas.",
   unreachable: "No pude contactar al asistente. Inténtalo de nuevo en un momento.",
-  running: (tool: string) => `Ejecutando: ${tool}…`,
+  running: "Consultando tus datos…",
   thinking: "Pensando…",
   /** Texto que se envía al agente al pulsar Confirmar / Cancelar (lo interpreta el LLM). */
   confirmMessage: "sí, confirmo",
   cancelMessage: "no, cancela",
+  examples: ["¿Qué eventos hay el próximo mes?", "¿Qué noches me conviene ajustar?", "Sube 10% los sábados libres"],
   placeholder: "Ej: sube 20% los fines de semana de agosto",
   // --- chat flotante e historial (feature 024) ---
   open: "Abrir asistente",
@@ -50,12 +51,13 @@ type Shape = typeof es;
 
 const en: Shape = {
   title: "Agent chat",
-  greeting: "Hi 👋 Ask me about prices or request changes; I propose and you confirm.",
+  greeting: "Hi. Ask me about prices or request changes; I propose and you confirm.",
   unreachable: "Couldn't reach the assistant. Please try again in a moment.",
-  running: (tool: string) => `Running: ${tool}…`,
+  running: "Checking your data…",
   thinking: "Thinking…",
   confirmMessage: "yes, confirm",
   cancelMessage: "no, cancel",
+  examples: ["What events are there next month?", "Which nights should I adjust?", "Raise free Saturdays by 10%"],
   placeholder: "E.g. raise August weekends by 20%",
   open: "Open assistant",
   close: "Close assistant",
@@ -94,12 +96,13 @@ const en: Shape = {
 
 const pt: Shape = {
   title: "Chat do agente",
-  greeting: "Olá 👋 Pergunte sobre preços ou peça alterações; eu proponho e você confirma.",
+  greeting: "Olá. Pergunte sobre preços ou peça alterações; eu proponho e você confirma.",
   unreachable: "Não consegui falar com o assistente. Tente novamente em instantes.",
-  running: (tool: string) => `Executando: ${tool}…`,
+  running: "Consultando seus dados…",
   thinking: "Pensando…",
   confirmMessage: "sim, confirmo",
   cancelMessage: "não, cancele",
+  examples: ["Que eventos há no próximo mês?", "Quais noites devo ajustar?", "Suba 10% os sábados livres"],
   placeholder: "Ex.: suba 20% os fins de semana de agosto",
   open: "Abrir assistente",
   close: "Fechar assistente",

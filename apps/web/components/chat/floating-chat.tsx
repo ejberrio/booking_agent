@@ -124,11 +124,11 @@ export function FloatingChat() {
             }}
             className="absolute inset-y-0 -left-1 hidden w-2 cursor-col-resize hover:bg-primary/30 md:block"
           />
-          <div className="flex items-center justify-between border-b border-border px-4 py-3">
+          <div className="flex items-center justify-between border-b border-border py-2 pl-4 pr-2">
             <div className="flex items-center gap-2">
               <Bot size={18} className="text-primary" />
-              <span className="text-sm font-semibold">{t.title}</span>
-              <span className="hidden rounded border border-border px-1.5 text-[10px] text-muted-foreground md:inline">
+              <span className="font-bold">{t.title}</span>
+              <span className="hidden rounded border border-border px-1.5 text-xs text-muted-foreground md:inline">
                 {t.shortcut}
               </span>
             </div>
@@ -137,7 +137,7 @@ export function FloatingChat() {
               onClick={() => setOpen(false)}
               aria-label={t.close}
               title={t.close}
-              className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <X size={18} />
             </button>

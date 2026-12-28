@@ -1,18 +1,15 @@
 "use client";
 
 import type { PendingAction } from "@/lib/types";
+import { TriangleAlert } from "lucide-react";
+import { formatNumber, shortRange } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
+import type { Lang } from "@/lib/i18n/core";
 
-function money(v: string | null, lang: string): string {
+function money(v: string | null, lang: Lang): string {
   if (v === null) return "—";
   const n = Number(v);
-  return Number.isFinite(n) ? n.toLocaleString(lang) : v;
-}
-
-function range(from: string, to: string, lang: string): string {
-  const f = (d: string) =>
-    new Date(`${d}T12:00:00`).toLocaleDateString(lang, { day: "numeric", month: "short" });
-  return from === to ? f(from) : `${f(from)} – ${f(to)}`;
+  return Number.isFinite(n) ? formatNumber(n, lang) : v;
 }
 
 /** Tabla de la propuesta del asistente (feature 032): tramos, antes → después, omitidas. */
@@ -24,25 +21,25 @@ export function ActionPreview({ action }: { action: PendingAction }) {
   const skipped = Object.entries(p.totals?.skipped ?? {}).filter(([, n]) => n > 0);
   const rows = p.rows.slice(0, 12);
   return (
-    <div className="space-y-2 rounded-xl border border-border bg-background p-3 text-xs">
-      <table className="w-full text-left">
-        <thead className="text-muted-foreground">
+    <div className="space-y-2 text-sm">
+      <table className="w-full text-left tabular-nums">
+        <thead className="text-xs text-muted-foreground">
           <tr>
             <th className="pb-1 pr-2 font-medium">{t.dates}</th>
-            <th className="pb-1 pr-2 font-medium">{t.nights}</th>
-            <th className="pb-1 pr-2 font-medium">{t.before}</th>
-            <th className="pb-1 font-medium">{t.after}</th>
+            <th className="pb-1 pr-2 text-right font-medium">{t.nights}</th>
+            <th className="pb-1 pr-2 text-right font-medium">{t.before}</th>
+            <th className="pb-1 text-right font-medium">{t.after}</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
             <tr key={`${r.from}-${r.to}-${r.new}`} className="border-t border-border">
-              <td className="py-1 pr-2">{range(r.from, r.to, lang)}</td>
-              <td className="py-1 pr-2">{r.nights}</td>
-              <td className="py-1 pr-2 text-muted-foreground">{money(r.old, lang)}</td>
-              <td className="py-1 font-medium">
+              <td className="py-1.5 pr-2">{shortRange(r.from, r.to, lang)}</td>
+              <td className="py-1.5 pr-2 text-right">{r.nights}</td>
+              <td className="py-1.5 pr-2 text-right text-muted-foreground">{money(r.old, lang)}</td>
+              <td className="py-1.5 text-right font-bold">
                 {money(r.new, lang)}
-                {r.note && <span className="ml-1 text-muted-foreground">({r.note})</span>}
+                {r.note && <span className="block text-xs font-normal text-muted-foreground">{r.note}</span>}
               </td>
             </tr>
           ))}
@@ -61,9 +58,17 @@ export function ActionPreview({ action }: { action: PendingAction }) {
         </p>
       )}
       {(p.warnings ?? []).map((w) => (
-        <p key={w} className="text-accent">⚠️ {w}</p>
+        <Warning key={w}>{w}</Warning>
       ))}
-      {action.reinforced && <p className="text-accent">{t.bigChange}</p>}
+      {action.reinforced && <Warning>{t.bigChange}</Warning>}
     </div>
+  );
+}
+
+function Warning({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="flex items-start gap-1.5 text-accent">
+      <TriangleAlert size={16} className="mt-0.5 shrink-0" aria-hidden /> <span>{children}</span>
+    </p>
   );
 }
