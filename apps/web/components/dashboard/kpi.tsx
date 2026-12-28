@@ -40,11 +40,15 @@ export function Kpi({
         {label}
         {href && <ChevronRight size={16} className="mt-0.5 shrink-0 group-hover:text-primary" aria-hidden />}
       </span>
-      {/* En inglés y portugués el monto lleva «COP»: se achica solo si la celda es angosta. */}
+      {/* Los montos se achican solo si la celda es angosta; en inglés y portugués llevan «COP». */}
       <span
         className={cn(
           "mt-1 font-bold tabular-nums",
-          value.length > 11 ? "text-base @[11.5rem]:text-2xl" : value.length > 10 ? "text-xl @[9.5rem]:text-2xl" : "text-2xl",
+/^-?[A-Z]{3}/.test(value)
+            ? "text-base @[11.5rem]:text-2xl"
+            : /^-?\$/.test(value)
+              ? "text-xl @[9rem]:text-2xl"
+              : "text-2xl",
         )}
       >
         {value}
