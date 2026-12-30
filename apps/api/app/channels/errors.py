@@ -15,3 +15,7 @@ class RateLimited(ChannelError):
 
 class WriteUnverified(ChannelError):
     """La escritura se envió pero no pudo verificarse al releer."""
+
+
+class PlanRequired(ChannelError):
+    """La cuenta del proveedor no tiene un plan vigente que incluya la API (no es la clave)."""

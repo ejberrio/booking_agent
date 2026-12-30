@@ -8,6 +8,7 @@ import connection from "@/lib/i18n/catalog/connection";
 import dashboard from "@/lib/i18n/catalog/dashboard";
 import events from "@/lib/i18n/catalog/events";
 import extension from "@/lib/i18n/catalog/extension";
+import hostex from "@/lib/i18n/catalog/hostex";
 import legal from "@/lib/i18n/catalog/legal";
 import messages from "@/lib/i18n/catalog/messages";
 import minstay from "@/lib/i18n/catalog/minstay";
@@ -57,6 +58,7 @@ const AREAS = {
   eventflags,
   pub,
   connection,
+  hostex,
   settings,
 };
 

@@ -7,8 +7,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.context import RequestContext, require_ctx
 from app.db.session import get_session
+from app.db.tenancy import current_account_id
 from app.services import secret_service
 from app.services.secret_service import PLATFORM, SECRET_NAMES, SecretError, get_secret
 
@@ -22,7 +24,8 @@ class SecretValueRequest(BaseModel):
 def _allowed(name: str, ctx: RequestContext) -> None:
     """Secretos de plataforma: solo el administrador de plataforma (feature 026)."""
     meta = SECRET_NAMES.get(name)
-    if meta is None or (meta["scope"] == PLATFORM and not ctx.is_platform_admin):
+    restricted = meta is not None and (meta["scope"] == PLATFORM or meta.get("admin_only"))
+    if meta is None or (restricted and not ctx.is_platform_admin):
         raise HTTPException(status_code=404, detail="Secreto no gestionable")
 
 
@@ -86,7 +89,6 @@ async def redeem_beds24_invite(
     """
     from app.channels.beds24_v2 import exchange_invite_code
     from app.channels.errors import AuthError, ChannelError
-    from app.core.config import settings
 
     if settings.sandbox:
         raise HTTPException(
@@ -137,7 +139,6 @@ async def _test_llm(name: str) -> dict:
     import litellm
 
     # Petición mínima con un modelo barato del proveedor correspondiente.
-    from app.core.config import settings
     from app.llm.client import reasoning_kwargs
 
     openai = name != "anthropic_api_key"
@@ -201,6 +202,28 @@ async def _test_beds24(session: AsyncSession) -> dict:
         await adapter.aclose()
 
 
+async def _test_hostex(session: AsyncSession) -> dict:
+    from app.channels.errors import AuthError, PlanRequired
+    from app.services import hostex_service
+
+    if not settings.sandbox and not get_secret(
+        hostex_service.SECRET, current_account_id(session)
+    ):
+        return {"ok": False, "detail": "sin credencial configurada"}
+    cm = hostex_service.adapter(session)
+    try:
+        n = len(await cm.get_properties())
+        return {"ok": True, "detail": f"{_OK} ({n} propiedad{'es' if n != 1 else ''})"}
+    except AuthError:
+        return {"ok": False, "detail": _BAD_CREDENTIAL}
+    except PlanRequired:
+        return {"ok": False, "detail": "el plan de Hostex está vencido o no incluye la API"}
+    except Exception:  # mensaje fijo, nunca la excepción cruda
+        return {"ok": False, "detail": _UNAVAILABLE}
+    finally:
+        await cm.aclose()
+
+
 async def _test_push() -> dict:
     """Credencial de Firebase: se prueba obteniendo un token de acceso (no envía avisos)."""
     from app.push.fcm import FcmConfigError, FcmSender
@@ -251,4 +274,6 @@ async def test_secret(
         return await _test_push()
     if kind == "beds24":
         return await _test_beds24(session)
+    if kind == "hostex":
+        return await _test_hostex(session)
     return {"ok": True, "detail": "sin prueba automática"}

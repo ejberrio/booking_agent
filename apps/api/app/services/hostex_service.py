@@ -1,0 +1,91 @@
+"""Comprobar Hostex antes de cambiar de Channel Manager (feature 063, entrega 1).
+
+Lee la cuenta de Hostex y resume lo que StayLever recibiría de ella. No guarda reservas ni
+precios, no cambia el Channel Manager de la cuenta y no escribe nada en Hostex. El resumen no
+lleva nombres ni ningún otro dato de huéspedes.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from datetime import UTC, date, datetime, timedelta
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.channels.hostex import HostexAdapter, price_of, reference_listing
+from app.core.config import settings
+from app.db.tenancy import current_account_id
+from app.services.secret_service import get_secret
+
+SECRET = "hostex_access_token"
+NIGHTS = 30
+_HISTORY = timedelta(days=400)  # el mismo año largo que importa la sincronización
+
+
+def adapter(session: AsyncSession, token: str | None = None) -> HostexAdapter:
+    """Con la clave dada o la guardada. En el ambiente de pruebas, respuestas de ejemplo."""
+    if settings.sandbox:
+        from app.channels.hostex_demo import DEMO_TOKEN, demo_client
+
+        return HostexAdapter(token=token or DEMO_TOKEN, client=demo_client(), retry_base_delay=0)
+    return HostexAdapter(token=token or get_secret(SECRET, current_account_id(session)))
+
+
+async def check(cm: HostexAdapter, today: date | None = None) -> dict:
+    today = today or date.today()
+    last = today + timedelta(days=NIGHTS - 1)
+    props = await cm.get_properties()
+    accounts = await cm.get_channel_accounts()
+    grouped = await cm.get_room_type_properties()
+    listings = {p.external_id: await cm.listings(p.external_id) for p in props}
+    calendars = await cm.get_listing_calendars(
+        list({x.key: x for xs in listings.values() for x in xs}.values()), today, last)
+    ids = [p.external_id for p in props]
+    free = await cm.get_availability(ids, today, last) if ids else {}
+    stays = defaultdict(list)
+    for b in await cm.get_bookings(None, today - _HISTORY) if ids else []:
+        stays[b.room_external_id].append(b)
+
+    out = []
+    for p in props:
+        own = listings[p.external_id]
+        ref = reference_listing(own)
+        rows = []
+        for x in own:
+            days = calendars.get(x.key, {})
+            prices = [v for d in days.values() if (v := price_of(d)) > 0]
+            rows.append({
+                "channel": x.channel, "currency": x.currency, "reference": x == ref,
+                "nights": len(days), "priced": len(prices),
+                "min_price": str(min(prices)) if prices else None,
+                "max_price": str(max(prices)) if prices else None,
+            })
+        mine = stays[p.external_id]
+        ok = [b for b in mine if b.status == "confirmed"]
+        coming = sorted(b.check_in for b in ok if b.check_out >= today)
+        currencies = {x.currency for x in own if x.currency}
+        flags = [name for name, on in (
+            ("no_listings", not own),
+            ("room_type", p.external_id in grouped),
+            ("mixed_currency", len(currencies) > 1),
+            ("no_currency", any(not x.currency for x in own)),
+            ("no_prices", any(r["priced"] < r["nights"] or not r["nights"] for r in rows)),
+        ) if on]
+        nights = free.get(p.external_id, {})
+        out.append({
+            "id": p.external_id, "name": p.name, "currency": p.currency or None,
+            "listings": rows, "flags": flags,
+            "nights": len(nights), "free_nights": sum(nights.values()),
+            "bookings": {
+                "upcoming": len(coming), "past": len(ok) - len(coming),
+                "cancelled": len(mine) - len(ok),
+                "with_amount": sum(1 for b in ok if b.amount),
+                "next_check_in": coming[0].isoformat() if coming else None,
+            },
+        })
+    return {
+        "sample": settings.sandbox, "checked_at": datetime.now(UTC).isoformat(),
+        "window_nights": NIGHTS,
+        "channels": [{"channel": c, "status": s} for c, s in accounts],
+        "properties": out,
+    }

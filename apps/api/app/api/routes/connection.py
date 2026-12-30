@@ -4,6 +4,8 @@ Pasos: canjear el código de invitación y validar → elegir propiedades y habi
 importar (reutiliza `POST /sync/import`). El token nunca sale del servidor ni va a logs.
 """
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -11,13 +13,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.channels.factory import get_adapter, is_manual
 from app.core.config import settings
-from app.core.context import RequestContext, require_ctx
+from app.core.context import RequestContext, require_ctx, require_platform_admin
 from app.db.cross_account import property_taken_elsewhere
 from app.db.tenancy import current_account_id
 from app.db.session import get_session
-from app.services import connection_service, secret_service, sync_service
+from app.services import connection_service, hostex_service, secret_service, sync_service
 
 router = APIRouter()
+log = logging.getLogger(__name__)
 
 _UNAVAILABLE = "Beds24 no respondió (servicio no disponible o error de red). Intenta en unos minutos."
 
@@ -197,3 +200,62 @@ async def link_manual(req: LinkIn, session: AsyncSession = Depends(get_session),
     )
     await session.commit()
     return {**out, "mode": "connected"}
+
+
+# --------- comprobar Hostex (feature 063): solo lectura y solo el administrador ---------
+
+
+@router.get("/hostex", dependencies=[Depends(require_platform_admin)])
+async def hostex_status(session: AsyncSession = Depends(get_session)):
+    token = secret_service.get_secret(hostex_service.SECRET, current_account_id(session))
+    return {"sandbox": settings.sandbox, "has_token": bool(token)}
+
+
+class HostexCheckIn(BaseModel):
+    token: str | None = Field(default=None, max_length=400)  # None = la ya guardada
+
+
+@router.post("/hostex/check", dependencies=[Depends(require_platform_admin)])
+async def hostex_check(req: HostexCheckIn, session: AsyncSession = Depends(get_session)):
+    """Lee Hostex y resume lo que StayLever recibiría. La cuenta sigue con su conexión actual.
+    La clave nueva se guarda solo si Hostex la acepta, y nunca en el ambiente de pruebas."""
+    from app.channels.errors import AuthError, ChannelError, PlanRequired, RateLimited
+
+    token = (req.token or "").strip() or None
+    if token and not (token.isascii() and token.isprintable() and " " not in token):
+        raise HTTPException(status_code=422, detail="Esa clave no tiene el formato de Hostex. Cópiala de nuevo.")
+    stored = secret_service.get_secret(hostex_service.SECRET, current_account_id(session))
+    if not (token or stored or settings.sandbox):
+        raise HTTPException(status_code=422, detail="Pega la clave de Hostex")
+    cm = hostex_service.adapter(session, token)
+    try:
+        report = await hostex_service.check(cm)
+    except AuthError:
+        raise HTTPException(
+            status_code=422, detail="Hostex rechazó la clave (¿vencida o borrada?). Crea una nueva.",
+        ) from None
+    except PlanRequired:
+        raise HTTPException(
+            status_code=422,
+            detail="Hostex dice que el plan está vencido o no incluye la API. Revísalo en Hostex.",
+        ) from None
+    except RateLimited:
+        raise HTTPException(
+            status_code=429, detail="Hostex está limitando las consultas. Intenta en unos minutos.",
+        ) from None
+    except ChannelError:
+        raise HTTPException(
+            status_code=503, detail="Hostex no respondió. Intenta en unos minutos.",
+        ) from None
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+        # La respuesta no tiene la forma documentada. Solo el tipo: trae datos de huéspedes.
+        log.warning("hostex: respuesta con forma inesperada (%s)", type(exc).__name__)
+        raise HTTPException(
+            status_code=502, detail="Hostex respondió algo que StayLever no entiende todavía.",
+        ) from None
+    finally:
+        await cm.aclose()
+    if token and not settings.sandbox:
+        await secret_service.set_secret(session, hostex_service.SECRET, token)
+        await session.commit()
+    return report
