@@ -10,6 +10,8 @@ Va por entregas porque lo más delicado no se puede saber leyendo la documentaci
   StayLever (canales, precios de 30 noches por anuncio, noches libres y cuántas reservas).
   - Solo la ve el administrador de plataforma. La clave se guarda cifrada, y solo si Hostex la acepta.
   - No cambia el Channel Manager de la cuenta, no importa nada y no muestra datos de huéspedes.
+  - Si una consulta falla, se muestra el resto y se dice cuál falló, con el código y la referencia de
+    Hostex. Clave rechazada, plan vencido o límite de consultas sí detienen la comprobación.
 - En el ambiente de pruebas las respuestas son inventadas y la clave no se guarda.
 - Sin cambios de base de datos.
 
@@ -29,6 +31,10 @@ Ninguna cuenta puede pasar a Hostex todavía: sin escrituras, StayLever no podr�
 3. Si 730 noches caben en una consulta.
 4. Si `available: false` cubre reservas y bloqueos.
 5. COP en Booking.com y promociones de Booking.com por la API (preguntado a Hostex el 30-dic-2026).
+
+Cómo medirlo sin tocar el anuncio real está por resolver: una cuenta sin canales conectados puede no
+tener anuncios con precio, y conectar Airbnb o Booking.com allí ya es empezar el cambio. Primero se
+prueba si una propiedad creada a mano con un anuncio de venta directa sirve para leer y escribir.
 
 ## Entrega 2: escribir y activar. Requisitos
 - **Moneda:** negarse a escribir en un anuncio cuya moneda no sea la de la propiedad. El mismo
