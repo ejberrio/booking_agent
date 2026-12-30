@@ -4,7 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardTitle } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm";
+import { ROWS, SettingsBlock } from "@/components/ui/settings-block";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import type { EventFlagList } from "@/lib/types";
@@ -21,6 +22,7 @@ export function AreaEventsCard() {
   const t = m.eventflags;
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [ask, confirmDialog] = useConfirm();
   const today = new Date();
   const to = new Date(today.getTime() + 90 * 86400000);
   const events = useQuery({
@@ -43,31 +45,27 @@ export function AreaEventsCard() {
     new Date(`${d}T12:00:00`).toLocaleDateString(lang, { weekday: "short", day: "numeric", month: "short" });
   const hidden = flags.data?.flags ?? [];
   return (
-    <Card className="space-y-3">
-      <div>
-        <CardTitle>{t.title}</CardTitle>
-        <CardDescription>{t.hint}</CardDescription>
-      </div>
-      <Button variant="secondary" className="h-8 text-xs" onClick={() => setOpen((v) => !v)}>
+    <SettingsBlock title={t.title} hint={t.hint}>
+      <Button variant="secondary" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         {open ? t.hide : t.show}
       </Button>
       {open && events.data && events.data.length === 0 && (
-        <p className="text-xs text-muted-foreground">{t.empty}</p>
+        <p className="text-sm text-muted-foreground">{t.empty}</p>
       )}
-      {open && (
-        <ul className="space-y-1.5">
-          {events.data?.map((e) => (
-            <li key={e.id} className="flex items-start justify-between gap-2 rounded-xl border border-border p-2 text-sm">
+      {open && !!events.data?.length && (
+        <ul className={ROWS}>
+          {events.data.map((e) => (
+            <li key={e.id} className="flex items-start justify-between gap-3 py-2.5">
               <div className="min-w-0">
-                <p className="font-medium">{e.name}</p>
+                <p className="font-semibold [overflow-wrap:anywhere]">{e.name}</p>
                 <p className="text-xs text-muted-foreground">
                   {fmt(e.start_date)}
-                  {e.end_date !== e.start_date ? ` → ${fmt(e.end_date)}` : ""}
+                  {e.end_date !== e.start_date ? ` – ${fmt(e.end_date)}` : ""}
                   {e.venue ? ` · ${e.venue}` : ""} · {t.relevance[e.relevance] ?? e.relevance}
                 </p>
               </div>
-              <Button variant="ghost" className="h-8 shrink-0 px-2 text-xs text-danger" disabled={flag.isPending}
-                onClick={() => { if (window.confirm(t.confirm(e.name))) flag.mutate(e.id); }}>
+              <Button variant="ghost" className="-mr-2 shrink-0 px-2 text-danger hover:bg-danger-subtle" disabled={flag.isPending}
+                onClick={() => ask({ text: t.confirm(e.name), action: t.wrong, danger: true, run: () => flag.mutate(e.id) })}>
                 {t.wrong}
               </Button>
             </li>
@@ -75,15 +73,15 @@ export function AreaEventsCard() {
         </ul>
       )}
       {hidden.length > 0 && (
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium">{t.hiddenTitle}</p>
-          <ul className="space-y-1.5">
+        <div className="space-y-2">
+          <p className="text-sm font-semibold">{t.hiddenTitle}</p>
+          <ul className={ROWS}>
             {hidden.map((f) => (
-              <li key={f.id} className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              <li key={f.id} className="flex items-center justify-between gap-3 py-1 text-muted-foreground">
                 <span className="min-w-0 line-through">
                   {f.name} · {fmt(f.start_date)}
                 </span>
-                <Button variant="ghost" className="h-7 shrink-0 px-2 text-xs" disabled={restore.isPending}
+                <Button variant="ghost" className="-mr-2 shrink-0 px-2" disabled={restore.isPending}
                   onClick={() => restore.mutate(f.id)}>
                   {t.restore}
                 </Button>
@@ -92,6 +90,7 @@ export function AreaEventsCard() {
           </ul>
         </div>
       )}
-    </Card>
+      {confirmDialog}
+    </SettingsBlock>
   );
 }

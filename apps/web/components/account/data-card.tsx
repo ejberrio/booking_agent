@@ -4,8 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardTitle } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { SettingsBlock } from "@/components/ui/settings-block";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
@@ -86,40 +87,44 @@ export function DataCard() {
     (u.has_password ? password.length > 0 : code.trim().length === 6);
 
   return (
-    <Card className="space-y-3">
-      <CardTitle>{t.title}</CardTitle>
-      <CardDescription>{t.description}</CardDescription>
-      <Button className="bg-muted text-foreground" onClick={download} disabled={exporting}>
+    <>
+    <SettingsBlock title={t.title} hint={t.description}>
+      <Button variant="secondary" onClick={download} disabled={exporting}>
         {exporting ? t.exporting : t.export}
       </Button>
-      <div className="space-y-2 border-t pt-3">
-        <p className="text-sm font-medium text-danger">{t.deleteTitle}</p>
+    </SettingsBlock>
+    <SettingsBlock title={<span className="text-danger">{t.deleteTitle}</span>}>
         {isMain ? (
-          <p className="text-xs text-muted-foreground">{t.protected}</p>
+          <p className="text-sm text-muted-foreground">{t.protected}</p>
         ) : (
           <>
-            <p className="text-xs text-muted-foreground">{t.deleteWarning}</p>
-            <Input placeholder={t.typeName(account.name)} value={name}
-              onChange={(e) => setName(e.target.value)} />
+            <p className="text-sm text-muted-foreground">{t.deleteWarning}</p>
+            <Field label={t.typeName(account.name)}>
+              <Input value={name} onChange={(e) => setName(e.target.value)} />
+            </Field>
             {u.has_password ? (
-              <Input type="password" autoComplete="current-password" placeholder={t.password}
-                value={password} onChange={(e) => setPassword(e.target.value)} />
+              <Field label={t.password}>
+                <Input type="password" autoComplete="current-password"
+                  value={password} onChange={(e) => setPassword(e.target.value)} />
+              </Field>
             ) : codeSent ? (
               <>
-                <p className="text-xs text-muted-foreground">{t.codeSent}</p>
-                <Input inputMode="numeric" maxLength={6} placeholder={t.code} value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
+                <p className="text-sm text-muted-foreground">{t.codeSent}</p>
+                <Field label={t.code}>
+                  <Input inputMode="numeric" maxLength={6} value={code}
+                    onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
+                </Field>
               </>
             ) : (
-              <Button className="bg-muted text-foreground" onClick={sendCode}>{t.sendCode}</Button>
+              <Button variant="secondary" onClick={sendCode}>{t.sendCode}</Button>
             )}
-            <Button className="bg-danger text-danger-foreground hover:opacity-90" onClick={remove}
+            <Button variant="danger" onClick={remove}
               disabled={!ready || deleting}>
               {deleting ? t.deleting : t.delete}
             </Button>
           </>
         )}
-      </div>
-    </Card>
+    </SettingsBlock>
+    </>
   );
 }

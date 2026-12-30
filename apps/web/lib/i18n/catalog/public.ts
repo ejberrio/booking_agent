@@ -113,13 +113,12 @@ const es = {
   digest: {
     title: "Resumen semanal por correo",
     text: "Cada lunes: las noches de las próximas 2 semanas que conviene subir o bajar y los eventos nuevos de tu zona.",
-    on: "Activado",
-    off: "Desactivado",
+    receive: "Recibir el resumen cada lunes",
     unsubTitle: "Resumen semanal",
     unsubAsk: "¿Quieres dejar de recibir el resumen semanal de StayLever?",
     unsubCta: "Sí, apagarlo",
-    unsubDone: "Listo: ya no recibirás el resumen semanal. Puedes activarlo de nuevo en Ajustes.",
-    unsubError: "El enlace no es válido. Puedes apagarlo en Ajustes de tu cuenta.",
+    unsubDone: "Listo: ya no recibirás el resumen semanal. Puedes activarlo de nuevo en Configuración.",
+    unsubError: "El enlace no es válido. Puedes apagarlo en Configuración.",
   },
   admin: {
     title: "Beta pública",
@@ -268,8 +267,7 @@ const en: Shape = {
   digest: {
     title: "Weekly email summary",
     text: "Every Monday: the nights in the next 2 weeks worth raising or lowering, and new events near you.",
-    on: "On",
-    off: "Off",
+    receive: "Get the summary every Monday",
     unsubTitle: "Weekly summary",
     unsubAsk: "Do you want to stop getting StayLever's weekly summary?",
     unsubCta: "Yes, turn it off",
@@ -421,8 +419,7 @@ const pt: Shape = {
   digest: {
     title: "Resumo semanal por e-mail",
     text: "Toda segunda: as noites das próximas 2 semanas que vale a pena subir ou baixar e os eventos novos da sua região.",
-    on: "Ativado",
-    off: "Desativado",
+    receive: "Receber o resumo toda segunda",
     unsubTitle: "Resumo semanal",
     unsubAsk: "Quer deixar de receber o resumo semanal do StayLever?",
     unsubCta: "Sim, desativar",

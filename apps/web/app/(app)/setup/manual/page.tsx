@@ -6,8 +6,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
@@ -64,33 +66,47 @@ export default function ManualSetupPage() {
   }
 
   return (
-    <div className="mx-auto max-w-xl">
-      <Card className="space-y-3">
-        <CardTitle>{t.title}</CardTitle>
-        <CardDescription>{t.description}</CardDescription>
+    <div className="mx-auto max-w-xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold">{t.title}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{t.description}</p>
         {prefilled && (
-          <p className="text-xs text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground">
             {m.pub.app.prefilled}{" "}
-            <Link href="/report" className="underline">{m.pub.app.seeReport}</Link>
+            <Link href="/report" className="font-semibold text-primary hover:underline">{m.pub.app.seeReport}</Link>
           </p>
         )}
-        <form onSubmit={submit} className="space-y-3">
-          <Input placeholder={t.name} value={f.name} onChange={set("name")} required maxLength={200} />
-          <div className="flex gap-2">
-            <Input placeholder={t.city} value={f.city} onChange={set("city")} required maxLength={120} />
-            <Input className="w-24" aria-label={t.currency} title={t.currency} value={f.currency}
-              onChange={set("currency")} maxLength={3} required />
+      </div>
+      <Card>
+        <form onSubmit={submit} className="space-y-4">
+          <Field label={t.name}>
+            <Input value={f.name} onChange={set("name")} required maxLength={200} />
+          </Field>
+          <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
+            <Field label={t.city}><Input value={f.city} onChange={set("city")} required maxLength={120} /></Field>
+            <Field label={t.currency}>
+              <Input value={f.currency} onChange={set("currency")} maxLength={3} required />
+            </Field>
           </div>
-          <Input inputMode="numeric" placeholder={t.weekday} value={f.weekday}
-            onChange={set("weekday")} required />
-          <Input inputMode="numeric" placeholder={t.weekend} value={f.weekend} onChange={set("weekend")} />
-          <div className="space-y-2 border-t pt-3">
-            <p className="text-sm font-medium">{t.listings}</p>
-            <p className="text-xs text-muted-foreground">{t.listingsHint}</p>
-            <Input type="text" inputMode="url" autoCapitalize="none" placeholder={t.airbnbUrl} value={f.airbnb_url} onChange={set("airbnb_url")} />
-            <Input type="text" inputMode="url" autoCapitalize="none" placeholder={t.airbnbIcal} value={f.airbnb_ical} onChange={set("airbnb_ical")} />
-            <Input type="text" inputMode="url" autoCapitalize="none" placeholder={t.bookingUrl} value={f.booking_url} onChange={set("booking_url")} />
-            <Input type="text" inputMode="url" autoCapitalize="none" placeholder={t.bookingIcal} value={f.booking_ical} onChange={set("booking_ical")} />
+          <Field label={t.weekday}>
+            <MoneyInput value={f.weekday} onValue={(v) => setF({ ...f, weekday: v })} required />
+          </Field>
+          <Field label={t.weekend}>
+            <MoneyInput value={f.weekend} onValue={(v) => setF({ ...f, weekend: v })} />
+          </Field>
+          <div className="space-y-4 border-t border-border pt-4">
+            <div>
+              <h2 className="font-bold">{t.listings}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">{t.listingsHint}</p>
+            </div>
+            {([
+              ["airbnb_url", t.airbnbUrl], ["airbnb_ical", t.airbnbIcal],
+              ["booking_url", t.bookingUrl], ["booking_ical", t.bookingIcal],
+            ] as const).map(([k, label]) => (
+              <Field key={k} label={label}>
+                <Input type="text" inputMode="url" autoCapitalize="none" placeholder="https://" value={f[k]} onChange={set(k)} />
+              </Field>
+            ))}
             <p className="text-xs text-muted-foreground">{t.icalHelp}</p>
           </div>
           <Button type="submit" className="w-full" disabled={busy || !f.name || !f.city || !num(f.weekday)}>

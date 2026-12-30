@@ -4,9 +4,9 @@ const es = {
   loadingUnits: "Cargando tu propiedad…",
   emptyTitle: "Conecta tu channel manager",
   emptyText:
-    "Esta cuenta aún no tiene propiedades. Conecta tu Beds24 en Ajustes y StayLever " +
+    "Esta cuenta aún no tiene propiedades. Conecta tu Beds24 en Configuración y StayLever " +
     "importará tu apartamento, su calendario y sus reservas.",
-  emptyCta: "Ir a Ajustes",
+  emptyCta: "Ir a Configuración",
 };
 
 const en: typeof es = {
@@ -22,9 +22,9 @@ const pt: typeof es = {
   loadingUnits: "Carregando sua propriedade…",
   emptyTitle: "Conecte seu channel manager",
   emptyText:
-    "Esta conta ainda não tem propriedades. Conecte seu Beds24 em Ajustes e o StayLever " +
+    "Esta conta ainda não tem propriedades. Conecte seu Beds24 em Configurações e o StayLever " +
     "importará seu apartamento, o calendário e as reservas.",
-  emptyCta: "Ir para Ajustes",
+  emptyCta: "Ir para Configurações",
 };
 
 const catalog = { es, en, pt };

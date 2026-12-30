@@ -83,7 +83,7 @@ export function BatchPreviewDialog({ ids, titleOf, onClose, onApplied }: Props) 
               ) : (
                 <p className="text-accent">
                   {t.noMinPrice}{" "}
-                  <Link href="/settings" className="underline">
+                  <Link href="/settings#precio-minimo" className="underline">
                     {t.setMinPrice}
                   </Link>
                 </p>

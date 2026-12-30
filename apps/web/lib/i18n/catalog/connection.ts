@@ -6,7 +6,7 @@ const es = {
     "Conecta tu cuenta de Beds24 para que StayLever lea tus reservas y aplique precios en Booking y Airbnb. Toma unos 3 minutos.",
   steps: ["Generar el código", "Pegarlo", "Elegir qué conectar", "Importar"],
   step1: {
-    title: "1. Genera un código de invitación en Beds24",
+    title: "Genera un código de invitación en Beds24",
     open: "Abrir Beds24",
     path: "En Beds24: Settings → Marketplace → API → «Generate invite code».",
     perms: "Marca estos permisos (el resto déjalo sin marcar):",
@@ -18,14 +18,14 @@ const es = {
     next: "Ya tengo el código",
   },
   step2: {
-    title: "2. Pega el código",
+    title: "Pega el código",
     placeholder: "Código de invitación de Beds24",
     validate: "Conectar",
     validating: "Conectando…",
     back: "Volver",
   },
   step3: {
-    title: "3. Elige qué conectar",
+    title: "Elige qué conectar",
     hint: "Desmarca lo que no quieras gestionar con StayLever. Puedes cambiarlo después.",
     taken: "ya está conectada a otra cuenta de StayLever",
     units: (n: number) => `${n} unidad${n === 1 ? "" : "es"}`,
@@ -33,7 +33,7 @@ const es = {
     save: "Guardar e importar",
   },
   step4: {
-    title: "4. Importando tus datos",
+    title: "Importando tus datos",
     running: "Trayendo reservas, precios y calendario… puede tardar un minuto.",
     done: (created: number) => `Listo: ${created} elemento${created === 1 ? "" : "s"} nuevo${created === 1 ? "" : "s"}.`,
     go: "Ir al tablero",
@@ -82,7 +82,7 @@ const en: Shape = {
     "Connect your Beds24 account so StayLever can read your bookings and apply prices on Booking and Airbnb. It takes about 3 minutes.",
   steps: ["Generate the code", "Paste it", "Choose what to connect", "Import"],
   step1: {
-    title: "1. Generate an invite code in Beds24",
+    title: "Generate an invite code in Beds24",
     open: "Open Beds24",
     path: "In Beds24: Settings → Marketplace → API → “Generate invite code”.",
     perms: "Tick these permissions (leave the rest unticked):",
@@ -94,14 +94,14 @@ const en: Shape = {
     next: "I have the code",
   },
   step2: {
-    title: "2. Paste the code",
+    title: "Paste the code",
     placeholder: "Beds24 invite code",
     validate: "Connect",
     validating: "Connecting…",
     back: "Back",
   },
   step3: {
-    title: "3. Choose what to connect",
+    title: "Choose what to connect",
     hint: "Untick what you don't want to manage with StayLever. You can change it later.",
     taken: "already connected to another StayLever account",
     units: (n: number) => `${n} unit${n === 1 ? "" : "s"}`,
@@ -109,7 +109,7 @@ const en: Shape = {
     save: "Save and import",
   },
   step4: {
-    title: "4. Importing your data",
+    title: "Importing your data",
     running: "Bringing bookings, prices and calendar… it may take a minute.",
     done: (created: number) => `Done: ${created} new item${created === 1 ? "" : "s"}.`,
     go: "Go to dashboard",
@@ -156,7 +156,7 @@ const pt: Shape = {
     "Conecte sua conta do Beds24 para que o StayLever leia suas reservas e aplique preços no Booking e no Airbnb. Leva uns 3 minutos.",
   steps: ["Gerar o código", "Colar", "Escolher o que conectar", "Importar"],
   step1: {
-    title: "1. Gere um código de convite no Beds24",
+    title: "Gere um código de convite no Beds24",
     open: "Abrir o Beds24",
     path: "No Beds24: Settings → Marketplace → API → «Generate invite code».",
     perms: "Marque estas permissões (deixe o resto desmarcado):",
@@ -168,14 +168,14 @@ const pt: Shape = {
     next: "Já tenho o código",
   },
   step2: {
-    title: "2. Cole o código",
+    title: "Cole o código",
     placeholder: "Código de convite do Beds24",
     validate: "Conectar",
     validating: "Conectando…",
     back: "Voltar",
   },
   step3: {
-    title: "3. Escolha o que conectar",
+    title: "Escolha o que conectar",
     hint: "Desmarque o que não quiser gerenciar com o StayLever. Pode mudar depois.",
     taken: "já está conectada a outra conta do StayLever",
     units: (n: number) => `${n} unidade${n === 1 ? "" : "s"}`,
@@ -183,7 +183,7 @@ const pt: Shape = {
     save: "Salvar e importar",
   },
   step4: {
-    title: "4. Importando seus dados",
+    title: "Importando seus dados",
     running: "Trazendo reservas, preços e calendário… pode levar um minuto.",
     done: (created: number) => `Pronto: ${created} item${created === 1 ? "" : "s"} novo${created === 1 ? "" : "s"}.`,
     go: "Ir para o painel",

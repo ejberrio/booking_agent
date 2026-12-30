@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Card, CardDescription, CardTitle } from "@/components/ui/card";
+import { SettingsBlock } from "@/components/ui/settings-block";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
@@ -19,9 +19,7 @@ export function UsageCard() {
   });
   const bar = chat.exhausted ? "bg-danger" : chat.warning ? "bg-highlight" : "bg-primary";
   return (
-    <Card className="space-y-2">
-      <CardTitle>{t.title}</CardTitle>
-      <CardDescription>{t.description}</CardDescription>
+    <SettingsBlock title={t.title} hint={t.description}>
       <p className="text-sm font-medium">{t.messages(chat.used, chat.limit)}</p>
       <div className="h-2 w-full overflow-hidden rounded bg-muted">
         <div className={`h-full ${bar}`} style={{ width: `${pct}%` }} />
@@ -30,6 +28,6 @@ export function UsageCard() {
         {chat.exhausted ? m.usage.exhausted(resets) : t.resets(resets)}
       </p>
       <p className="text-xs text-muted-foreground">{t.searches(search.today, search.limit)}</p>
-    </Card>
+    </SettingsBlock>
   );
 }

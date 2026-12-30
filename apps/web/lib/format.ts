@@ -123,3 +123,23 @@ export function whenShort(iso: string, lang?: Lang): string {
   const d = new Date(iso);
   return d.toDateString() === new Date().toDateString() ? clock(iso, lang) : dayLabel(iso, lang);
 }
+
+/** Rango con año solo cuando no es el actual: "14–16 nov", "14–16 nov 2027", "30 dic 2026 – 2 ene 2027". */
+export function rangeLabel(from: string, to: string, lang?: Lang): string {
+  const [yf, yt] = [from.slice(0, 4), to.slice(0, 4)];
+  if (yf !== yt) return `${dateWithYear(from, lang)} – ${dateWithYear(to, lang)}`;
+  if (yt === String(new Date().getFullYear())) return shortRange(from, to, lang);
+  if (from === to) return dateWithYear(from, lang);
+  const l = lang ?? getActiveLang();
+  return `${shortRange(from, to, l)}${l === "en" ? ", " : " "}${yt}`;
+}
+
+/** Fecha y hora sin segundos: "mié, 23 dic, 9:33 a. m.". */
+export function stamp(iso: string, lang?: Lang): string {
+  return `${dayLabel(iso, lang)}, ${clock(iso, lang)}`;
+}
+
+/** Mes abreviado de "2026-12" → "dic". */
+export function monthTick(key: string, lang?: Lang): string {
+  return monthShort(Number(key.slice(5, 7)), lang);
+}
