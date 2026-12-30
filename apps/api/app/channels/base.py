@@ -43,7 +43,7 @@ class RemoteRoom:
 class RemoteProperty:
     external_id: str
     name: str
-    currency: str = "COP"
+    currency: str = "COP"  # "" = el proveedor no la informa
     rooms: list[RemoteRoom] = field(default_factory=list)
     # Ubicación reportada por el proveedor (feature 018). None = no la reporta.
     address: str | None = None
@@ -165,6 +165,11 @@ class ChannelManager(Protocol):
     async def get_bookings(
         self, property_external_id: str, since: date | None = None
     ) -> list[RemoteBooking]: ...
+
+    # Opcional (feature 064), solo si el proveedor maneja una moneda por anuncio:
+    #   async def price_currencies(self, room_external_id) -> set[str]
+    # Monedas de los anuncios donde se escribiría el precio ("" = desconocida). Quien no la
+    # ofrece tiene una sola moneda por propiedad, la de `RemoteProperty.currency`.
 
     async def set_rate(
         self, room_external_id: str, day: date, price: Decimal

@@ -30,7 +30,7 @@ from app.models.enums import (
 )
 from app.models.pricing import Promotion
 from app.models.property import UnitType
-from app.services import native_deal_service
+from app.services import currency_guard, native_deal_service
 from app.schemas.promotion import (
     PromotionApplyResult,
     PromotionPreview,
@@ -206,6 +206,11 @@ async def preview(
     unit = await session.get(UnitType, unit_type_id)
     if unit is None:
         raise PromotionError(f"No existe la unidad {unit_type_id}")
+
+    try:  # feature 064
+        await currency_guard.ensure(session, adapter, unit)
+    except currency_guard.CurrencyMismatch as exc:
+        raise PromotionError(str(exc)) from None
 
     # Fechas
     if last_night < first_night:

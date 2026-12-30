@@ -71,6 +71,7 @@ class MessageRole(str, enum.Enum):
 
 class Provider(str, enum.Enum):
     beds24 = "beds24"
+    hostex = "hostex"  # feature 064: preparado; ninguna cuenta puede activarlo todavía
 
 
 class ConnectionStatus(str, enum.Enum):

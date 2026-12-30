@@ -746,6 +746,9 @@ export type ConnectionInfo = {
   has_token: boolean;
   selected_rooms: string[] | null;
   status: "connected" | "invalid" | "unconfigured";
+  // Feature 064: canal de la cuenta y causa de la caída ("plan" = vencido o sin API).
+  provider?: "beds24" | "hostex";
+  reason?: "auth" | "plan" | null;
   invalid_since: string | null;
   error: string | null;
   last_verified_at?: string | null;

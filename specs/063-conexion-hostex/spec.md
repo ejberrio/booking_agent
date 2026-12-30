@@ -37,6 +37,8 @@ tener anuncios con precio, y conectar Airbnb o Booking.com allí ya es empezar e
 prueba si una propiedad creada a mano con un anuncio de venta directa sirve para leer y escribir.
 
 ## Entrega 2: escribir y activar. Requisitos
+Moneda, proveedor por cuenta, avisos y textos: hechos en `064-canal-por-cuenta`. Falta lo demás.
+
 - **Moneda:** negarse a escribir en un anuncio cuya moneda no sea la de la propiedad. El mismo
   número en COP y en USD es un error de miles de veces.
 - **Ida y vuelta:** lo que devuelve `get_rates` debe ser igual a lo que se escribió, o cada noche

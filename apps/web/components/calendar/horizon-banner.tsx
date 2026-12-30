@@ -6,11 +6,13 @@ import { Button } from "@/components/ui/button";
 import { dateWithYear } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { HorizonStatus } from "@/lib/types";
+import { useManagerName } from "@/lib/use-manager";
 
 /** Aviso "menos de 12 meses con precio" (feature 023): botón o enlace a "Extender precios". */
 export function HorizonBanner({ status, onExtend }: { status?: HorizonStatus; onExtend?: () => void }) {
   const { m } = useI18n();
   const t = m.extension;
+  const cm = useManagerName();
   if (!status) return null;
   const closed = status.closed_nights > 0 && status.first_closed_night;
   const short = status.needs_extension && status.first_unpriced_night;
@@ -29,7 +31,7 @@ export function HorizonBanner({ status, onExtend }: { status?: HorizonStatus; on
           <div>
             <p className="font-semibold">{t.bannerClosedTitle}</p>
             <p className="text-muted-foreground">
-              {t.bannerClosedText(status.closed_nights, dateWithYear(status.first_closed_night!))}
+              {t.bannerClosedText(status.closed_nights, dateWithYear(status.first_closed_night!), cm)}
             </p>
           </div>
         )}

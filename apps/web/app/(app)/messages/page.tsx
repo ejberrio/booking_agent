@@ -16,6 +16,7 @@ import { api } from "@/lib/api";
 import { channelName } from "@/lib/channel";
 import { clock, dateWithYear, dayLabel, shortRange, whenShort } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
+import { useManagerName } from "@/lib/use-manager";
 import type { Conversation, GuestMessage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -33,6 +34,7 @@ export default function MessagesPage() {
 function MessagesContent() {
   const { m } = useI18n();
   const t = m.messages;
+  const cm = useManagerName();
   const router = useRouter();
   const selected = useSearchParams().get("booking");
   const inbox = useQuery({ queryKey: ["messages"], queryFn: api.inbox, refetchInterval: 60_000 });
@@ -49,8 +51,8 @@ function MessagesContent() {
       <div className="mx-auto max-w-2xl space-y-3">
         <h1 className="text-2xl font-bold">{t.title}</h1>
         <Card className="space-y-3">
-          <CardDescription>{t.unavailable}</CardDescription>
-          <Link href="/onboarding"><Button>{t.connect}</Button></Link>
+          <CardDescription>{cm === "Beds24" ? t.unavailable : t.notYet(cm)}</CardDescription>
+          {cm === "Beds24" && <Link href="/onboarding"><Button>{t.connect}</Button></Link>}
         </Card>
       </div>
     );
@@ -63,7 +65,7 @@ function MessagesContent() {
           <h1 className="text-2xl font-bold">{t.title}</h1>
           {data.unread > 0 && <Unread>{t.unread(data.unread)}</Unread>}
         </div>
-        <p className="mt-1 max-w-prose text-sm text-muted-foreground">{t.intro}</p>
+        <p className="mt-1 max-w-prose text-sm text-muted-foreground">{t.intro(cm)}</p>
       </div>
       <SplitPanel
         selected={Boolean(selected)}

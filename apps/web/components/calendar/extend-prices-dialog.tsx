@@ -12,6 +12,7 @@ import { dateWithYear, formatCOP, monthLabel } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { trServer } from "@/lib/i18n/server-messages";
 import type { ExtensionParams, ExtensionResult } from "@/lib/types";
+import { useManagerName } from "@/lib/use-manager";
 
 interface Props {
   open: boolean;
@@ -41,6 +42,7 @@ function label(month: string): string {
 export function ExtendPricesDialog({ open, unitTypeId, defaultUntil, maxUntil, onClose }: Props) {
   const { m } = useI18n();
   const t = m.extension;
+  const cm = useManagerName();
   const qc = useQueryClient();
   const [until, setUntil] = useState(defaultUntil ?? "");
   const [weekendPct, setWeekendPct] = useState(0);
@@ -237,7 +239,7 @@ export function ExtendPricesDialog({ open, unitTypeId, defaultUntil, maxUntil, o
               <div className="mt-2 space-y-1 text-xs text-muted-foreground">
                 {data.closed_priced > 0 && data.first_closed_priced && (
                   <p className="text-accent">
-                    {t.closedPricedNote(data.closed_priced, dateWithYear(data.first_closed_priced))}
+                    {t.closedPricedNote(data.closed_priced, dateWithYear(data.first_closed_priced), cm)}
                   </p>
                 )}
                 <p>{data.min_price ? t.minNote(formatCOP(data.min_price)) : t.noMin}</p>
@@ -247,7 +249,7 @@ export function ExtendPricesDialog({ open, unitTypeId, defaultUntil, maxUntil, o
           ) : null}
 
           {dirty && <p className="mt-2 text-xs text-accent">{t.editedHint}</p>}
-          {staleNote && <p className="mt-2 text-xs text-accent">{t.stale}</p>}
+          {staleNote && <p className="mt-2 text-xs text-accent">{t.stale(cm)}</p>}
           {apply.isError && apply.error.message !== trServer(STALE_ES) && (
             <p className="mt-2 text-xs text-danger">{apply.error.message}</p>
           )}
@@ -295,6 +297,7 @@ export function ExtendPricesDialog({ open, unitTypeId, defaultUntil, maxUntil, o
 function ResultView({ result }: { result: ExtensionResult }) {
   const { m } = useI18n();
   const t = m.extension;
+  const cm = useManagerName();
   const statusLabel = { applied: t.statusApplied, failed: t.statusFailed, skipped: t.statusSkipped };
   return (
     <>
@@ -304,7 +307,7 @@ function ResultView({ result }: { result: ExtensionResult }) {
           <p className="flex items-center gap-2 font-semibold text-accent">
             <AlertTriangle size={16} className="shrink-0" aria-hidden /> {t.notOpenedTitle}
           </p>
-          <p className="mt-1 text-muted-foreground">{t.notOpenedText(result.not_opened_nights)}</p>
+          <p className="mt-1 text-muted-foreground">{t.notOpenedText(result.not_opened_nights, cm)}</p>
         </div>
       )}
       <ul className="mt-3 space-y-1 text-xs">

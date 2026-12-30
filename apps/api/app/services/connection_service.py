@@ -1,7 +1,8 @@
-"""Conexión con Beds24 desde StayLever (feature 044, #150).
+"""Conexión con el Channel Manager desde StayLever (feature 044, #150).
 
 - **Selección:** qué habitaciones de Beds24 sincroniza la cuenta (None = todas).
-- **Salud:** estado persistente de la conexión. Cuando Beds24 deja de aceptar el token se avisa
+- **Salud:** estado persistente de la conexión. Cuando el Channel Manager deja de aceptar la clave,
+  o su plan venció (feature 064: no es lo mismo y no se arregla igual), se avisa
   **una sola vez** al celular y por correo; si sigue caída a los 3 días, un recordatorio; al
   volver, el estado se limpia. Ningún aviso lleva datos de huéspedes ni el token.
 """
@@ -14,6 +15,8 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.channels.errors import PlanRequired
+from app.channels.factory import provider_name, provider_of
 from app.core.config import settings
 from app.db.tenancy import current_account_id
 from app.models.enums import ConnectionStatus
@@ -23,6 +26,8 @@ log = logging.getLogger(__name__)
 
 REMIND_AFTER = timedelta(days=3)
 RECONNECT_PATH = "/onboarding"
+#: Por qué está caída la conexión.
+AUTH, PLAN = "auth", "plan"
 
 
 async def get(session: AsyncSession) -> ChannelManagerConnection:
@@ -49,11 +54,13 @@ async def set_selection(session: AsyncSession, room_ids: list[str] | None) -> No
 
 def health(conn: ChannelManagerConnection | None) -> dict:
     if conn is None:
-        return {"status": ConnectionStatus.unconfigured.value, "invalid_since": None, "error": None}
+        return {"status": ConnectionStatus.unconfigured.value, "invalid_since": None, "error": None,
+                "reason": None}
     return {
         "status": conn.status.value,
         "invalid_since": conn.invalid_since.isoformat() if conn.invalid_since else None,
         "error": conn.last_error,
+        "reason": conn.invalid_reason,
         "last_verified_at": conn.last_verified_at.isoformat() if conn.last_verified_at else None,
     }
 
@@ -67,18 +74,41 @@ async def record_ok(session: AsyncSession, label: str | None = None) -> bool:
     if label:
         conn.account_label = label[:200]
     conn.invalid_since = conn.last_error = conn.alerted_at = conn.reminded_at = None
+    conn.invalid_reason = None
     await session.flush()
     return was_invalid
 
 
-async def record_auth_failure(session: AsyncSession, reason: str, *, now: datetime | None = None,
+def reason_of(exc: Exception) -> str:
+    return PLAN if isinstance(exc, PlanRequired) else AUTH
+
+
+def mark_invalid(conn: ChannelManagerConnection, reason: str) -> None:
+    """Conexión caída. Si la causa cambió (la clave ya sirve, pero venció el plan), lo que hay que
+    hacer es otra cosa: se vuelve a avisar."""
+    conn.status = ConnectionStatus.invalid
+    if (conn.invalid_reason or AUTH) != reason:
+        conn.alerted_at = conn.reminded_at = None
+    conn.invalid_reason = reason
+
+
+async def record_failure(session: AsyncSession, exc: Exception, **kw) -> bool:
+    """El Channel Manager rechazó la clave (`AuthError`) o la cuenta no tiene plan (`PlanRequired`)."""
+    cm, reason = provider_name(session), reason_of(exc)
+    detail = (f"El plan de {cm} está vencido o no incluye la API" if reason == PLAN
+              else f"{cm} rechazó el acceso (token revocado o vencido)")
+    return await record_auth_failure(session, detail, reason=reason, **kw)
+
+
+async def record_auth_failure(session: AsyncSession, detail: str, *, reason: str = AUTH,
+                              now: datetime | None = None,
                               push_sender=None, email_sender=None) -> bool:
-    """Beds24 rechazó el token. Marca la conexión caída y avisa la primera vez.
+    """Marca la conexión caída y avisa la primera vez.
     Devuelve True si se envió (o intentó) el aviso."""
     now = now or datetime.now(UTC)
     conn = await get(session)
-    conn.status = ConnectionStatus.invalid
-    conn.last_error = (reason or "Beds24 rechazó la conexión")[:200]
+    mark_invalid(conn, reason)
+    conn.last_error = (detail or f"{provider_name(session)} rechazó la conexión")[:200]
     if conn.invalid_since is None:
         conn.invalid_since = now
     await session.flush()
@@ -109,9 +139,14 @@ async def remind_if_due(session: AsyncSession, *, now: datetime | None = None,
 
 
 _PUSH = {
-    "es": ("Se perdió la conexión con Beds24", "Reconéctala para seguir viendo reservas y aplicando precios."),
-    "en": ("Connection to Beds24 lost", "Reconnect it to keep seeing bookings and applying prices."),
-    "pt": ("Conexão com o Beds24 perdida", "Reconecte para continuar vendo reservas e aplicando preços."),
+    "es": ("Se perdió la conexión con {cm}", "Reconéctala para seguir viendo reservas y aplicando precios."),
+    "en": ("Connection to {cm} lost", "Reconnect it to keep seeing bookings and applying prices."),
+    "pt": ("Conexão com o {cm} perdida", "Reconecte para continuar vendo reservas e aplicando preços."),
+}
+_PUSH_PLAN = {
+    "es": ("Tu plan de {cm} no está activo", "Renuévalo en {cm} para seguir viendo reservas y aplicando precios."),
+    "en": ("Your {cm} plan isn't active", "Renew it in {cm} to keep seeing bookings and applying prices."),
+    "pt": ("Seu plano do {cm} não está ativo", "Renove no {cm} para continuar vendo reservas e aplicando preços."),
 }
 
 
@@ -122,12 +157,16 @@ async def _alert(session: AsyncSession, kind: str, now: datetime, *, push_sender
     from app.models.auth import AppUser, Membership
     from app.services import auth_service, push_service
 
+    cm = provider_name(session)
+    plan = (await get(session)).invalid_reason == PLAN
     link = f"{settings.public_base_url.rstrip('/')}{RECONNECT_PATH}"
     try:
         lang = await push_service._lang(session)
-        title, body = _PUSH.get(lang, _PUSH["es"])
+        texts = _PUSH_PLAN if plan else _PUSH
+        title, body = (x.format(cm=cm) for x in texts.get(lang, texts["es"]))
         await push_service.notify(
-            session, kind=f"conn-{kind}", ref="beds24", fingerprint=now.date().isoformat(),
+            session, kind=f"conn-{kind}", ref=provider_of(session),
+            fingerprint=f"{now.date().isoformat()}{'-plan' if plan else ''}",
             title=title, body=body, url=RECONNECT_PATH, pref=None, sender=push_sender,
         )
     except Exception as exc:  # noqa: BLE001
@@ -147,7 +186,7 @@ async def _alert(session: AsyncSession, kind: str, now: datetime, *, push_sender
         ).scalars().all()
         build = templates.connection_lost if kind == "connlost" else templates.connection_reminder
         for user in owners:
-            await sender.send(build(user.email, user.language, link, user.name or ""))
+            await sender.send(build(user.email, user.language, link, user.name or "", cm=cm, plan=plan))
     except Exception as exc:  # noqa: BLE001
         log.warning("conexión: correo falló (%s)", type(exc).__name__)
 
@@ -198,6 +237,7 @@ async def switch_from_manual(session: AsyncSession, links: dict[int, str], remot
     from app.db.cross_account import property_taken_elsewhere
     from app.models.account import Account
     from app.models.property import Property, UnitType
+    from app.services import currency_guard
     from app.services.manual_service import PROVIDER
 
     room_prop = {str(r.external_id): p for p in remote_props for r in p.rooms}
@@ -224,7 +264,7 @@ async def switch_from_manual(session: AsyncSession, links: dict[int, str], remot
         ).scalar_one_or_none()
         if target is None:  # el apartamento manual se convierte en la propiedad de Beds24
             prop.provider, prop.external_ref, prop.name = "beds24", ext, rp.name[:200]
-            prop.currency = rp.currency or prop.currency
+            await currency_guard.adopt(session, prop, rp.currency)
             target = prop
         targets[ext] = target
         unit.property_id = target.id

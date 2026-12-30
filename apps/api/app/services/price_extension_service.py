@@ -35,7 +35,7 @@ from app.models.enums import ChangeOrigin, Relevance, SyncIssueKind
 from app.models.market import Event
 from app.models.property import Property, UnitType
 from app.models.sync import SyncIssue
-from app.services import availability_service, pricing_service
+from app.services import availability_service, currency_guard, pricing_service
 
 DEFAULT_MONTHS = 18
 MAX_MONTHS = 24
@@ -209,6 +209,10 @@ async def preview(
     unit = await session.get(UnitType, params.unit_type_id)
     if unit is None or not unit.external_ref:
         raise ExtensionError("unidad no encontrada o sin mapear al Channel Manager")
+    try:  # feature 064: con otra moneda tampoco sirven sus precios para proponer
+        await currency_guard.ensure(session, channel, unit)
+    except currency_guard.CurrencyMismatch as exc:
+        raise ExtensionError(str(exc)) from None
     rule = await pricing_service.get_active_rule(session, unit.property_id)
     min_price = rule.min_price if rule else None
     max_price = rule.max_price if rule else None

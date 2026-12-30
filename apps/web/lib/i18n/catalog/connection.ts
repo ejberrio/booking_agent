@@ -2,6 +2,7 @@
 // tener EXACTAMENTE las mismas claves (TypeScript falla si falta o sobra alguna).
 const es = {
   title: "Conectar Beds24",
+  other: (cm: string) => `Conexión con ${cm}`,
   intro:
     "Conecta tu cuenta de Beds24 para que StayLever lea tus reservas y aplique precios en Booking y Airbnb. Toma unos 3 minutos.",
   steps: ["Generar el código", "Pegarlo", "Elegir qué conectar", "Importar"],
@@ -64,7 +65,9 @@ const es = {
   guideLinks: { airbnb: "Ayuda de Beds24 para Airbnb", booking: "Ayuda de Beds24 para Booking.com" },
   sandbox: "Ambiente de pruebas: el canal es simulado. Escribe cualquier código para seguir el asistente.",
   banner: {
-    lost: "Se perdió la conexión con Beds24: no vemos reservas nuevas ni aplicamos precios.",
+    lost: (cm: string) => `Se perdió la conexión con ${cm}: no vemos reservas nuevas ni aplicamos precios.`,
+    plan: (cm: string) => `Tu plan de ${cm} está vencido o no incluye la conexión: no vemos reservas nuevas ni aplicamos precios. Renuévalo en ${cm}; tu clave no cambia.`,
+    see: "Ver conexión",
     reconnect: "Reconectar",
   },
   statuses: {
@@ -78,6 +81,7 @@ type Shape = typeof es;
 
 const en: Shape = {
   title: "Connect Beds24",
+  other: (cm: string) => `Connection with ${cm}`,
   intro:
     "Connect your Beds24 account so StayLever can read your bookings and apply prices on Booking and Airbnb. It takes about 3 minutes.",
   steps: ["Generate the code", "Paste it", "Choose what to connect", "Import"],
@@ -140,7 +144,9 @@ const en: Shape = {
   guideLinks: { airbnb: "Beds24 help for Airbnb", booking: "Beds24 help for Booking.com" },
   sandbox: "Test environment: the channel is simulated. Type any code to go through the wizard.",
   banner: {
-    lost: "The connection with Beds24 was lost: we can't see new bookings or apply prices.",
+    lost: (cm: string) => `The connection with ${cm} was lost: we can't see new bookings or apply prices.`,
+    plan: (cm: string) => `Your ${cm} plan has expired or doesn't include the connection: we can't see new bookings or apply prices. Renew it in ${cm}; your key stays the same.`,
+    see: "See connection",
     reconnect: "Reconnect",
   },
   statuses: {
@@ -152,6 +158,7 @@ const en: Shape = {
 
 const pt: Shape = {
   title: "Conectar o Beds24",
+  other: (cm: string) => `Conexão com o ${cm}`,
   intro:
     "Conecte sua conta do Beds24 para que o StayLever leia suas reservas e aplique preços no Booking e no Airbnb. Leva uns 3 minutos.",
   steps: ["Gerar o código", "Colar", "Escolher o que conectar", "Importar"],
@@ -214,7 +221,9 @@ const pt: Shape = {
   guideLinks: { airbnb: "Ajuda do Beds24 para o Airbnb", booking: "Ajuda do Beds24 para o Booking.com" },
   sandbox: "Ambiente de testes: o canal é simulado. Digite qualquer código para seguir o assistente.",
   banner: {
-    lost: "A conexão com o Beds24 caiu: não vemos novas reservas nem aplicamos preços.",
+    lost: (cm: string) => `A conexão com o ${cm} caiu: não vemos novas reservas nem aplicamos preços.`,
+    plan: (cm: string) => `Seu plano do ${cm} venceu ou não inclui a conexão: não vemos novas reservas nem aplicamos preços. Renove no ${cm}; sua chave não muda.`,
+    see: "Ver conexão",
     reconnect: "Reconectar",
   },
   statuses: {

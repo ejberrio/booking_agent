@@ -21,6 +21,9 @@ class Property(Base, AccountOwned, TimestampMixin):
     name: Mapped[str] = mapped_column(String(200))
     city: Mapped[str] = mapped_column(String(120), default="Medellín")
     currency: Mapped[str] = mapped_column(String(3), default="COP")
+    # Feature 064: moneda que informó el Channel Manager en la última sincronización. Si no es la
+    # de la propiedad, no se publica ningún precio. NULL = no la informa (o aún no se lee).
+    remote_currency: Mapped[str | None] = mapped_column(String(3), nullable=True)
     # Ubicación reportada por el Channel Manager (feature 018); el import la corrige.
     address: Mapped[str | None] = mapped_column(String(300), nullable=True)
     latitude: Mapped[Decimal | None] = mapped_column(Numeric(9, 6), nullable=True)

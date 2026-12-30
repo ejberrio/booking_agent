@@ -299,6 +299,10 @@ class HostexAdapter:
             await self.get_properties()
         return self._listings.get(property_external_id, [])
 
+    async def price_currencies(self, room_external_id: str) -> set[str]:
+        """Monedas de los anuncios de la propiedad. Sin anuncios o sin moneda = desconocida."""
+        return {x.currency or "" for x in await self.listings(room_external_id)} or {""}
+
     async def get_channel_accounts(self) -> list[tuple[str, str]]:
         """(canal, estado) de cada cuenta conectada. Sin el usuario: suele ser un correo."""
         rows = await self._all("channel_accounts", "channel_accounts")

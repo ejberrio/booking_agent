@@ -20,12 +20,13 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.channels.factory import provider_of
 from app.core.config import settings
 from app.db.tenancy import current_account_id
 from app.models.account import FIRST_ACCOUNT_ID
 from app.models.booking import Booking
 from app.models.property import Property
-from app.models.enums import WebhookResult
+from app.models.enums import Provider, WebhookResult
 from app.models.webhook import WebhookEvent
 from app.services import push_service, secret_service, sync_service
 
@@ -133,7 +134,9 @@ async def _foreign_property(session: AsyncSession, property_id: str | None) -> b
     refs = set(
         (
             await session.execute(
-                select(Property.external_ref).where(Property.external_ref.is_not(None))
+                select(Property.external_ref).where(
+                    Property.external_ref.is_not(None), Property.provider == Provider.beds24.value
+                )
             )
         ).scalars()
     )
@@ -168,7 +171,11 @@ async def handle(
 ) -> WebhookEvent:
     """Procesa un aviso YA autenticado. Siempre deja un WebhookEvent; nunca lanza."""
     today = today or date.today()
-    if await _foreign_property(session, hint.property_id):
+    # Feature 064: estos avisos son de Beds24. Si la cuenta ya usa otro Channel Manager, un aviso
+    # rezagado no debe disparar una sincronización.
+    if provider_of(session) != Provider.beds24.value or await _foreign_property(
+        session, hint.property_id
+    ):
         return await _record(session, WebhookResult.ignored, booking_ref=hint.booking_id)
 
     date_from, date_to = await _sync_range(session, hint, today)
