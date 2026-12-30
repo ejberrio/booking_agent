@@ -16,16 +16,19 @@ from app.core.config import settings
 from app.db.tenancy import platform_session
 from app.models.account import FIRST_ACCOUNT_ID, Account, AccountStatus
 from app.models.auth import AppUser, Membership, UserSession
+from app.models.enums import Provider
 from app.models.mixins import _now
 from app.models.property import Property
+from app.models.sync import ChannelManagerConnection
 
 
-def _connected(account_id: int, properties: int) -> bool:
+def _connected(account_id: int, properties: int, provider: str) -> bool:
+    from app.channels.factory import PROVIDER_SECRETS
     from app.services.secret_service import get_secret
 
     if settings.sandbox:  # canal simulado: "conectada" = ya tiene propiedades importadas
         return properties > 0
-    return bool(get_secret("beds24_refresh_token", account_id))
+    return bool(get_secret(PROVIDER_SECRETS[provider], account_id))
 
 
 def _iso(dt):
@@ -51,6 +54,13 @@ async def list_accounts() -> list[dict]:
                 )
             ).all()
         )
+        providers = {
+            acc: p.value for acc, p in (
+                await s.execute(
+                    select(ChannelManagerConnection.account_id, ChannelManagerConnection.provider)
+                )
+            ).all()
+        }
     return [
         {
             "id": a.id,
@@ -59,7 +69,9 @@ async def list_accounts() -> list[dict]:
             "status": a.status.value,
             "created_at": _iso(a.created_at),
             "last_seen_at": _iso(a.last_seen_at),
-            "connected": _connected(a.id, int(props.get(a.id, 0))),
+            "connected": _connected(
+                a.id, int(props.get(a.id, 0)), providers.get(a.id, Provider.beds24.value)
+            ),
             "properties": int(props.get(a.id, 0)),
         }
         for a in accounts

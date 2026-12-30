@@ -16,6 +16,7 @@ import { api } from "@/lib/api";
 import { stamp } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { Beds24Rooms } from "@/lib/types";
+import { managerName } from "@/lib/use-manager";
 import { cn } from "@/lib/utils";
 
 // Asistente «Conectar Beds24» (feature 044, #150): generar código → pegar → elegir → importar.
@@ -98,6 +99,23 @@ export default function ConnectPage() {
   if (info.isLoading) return <Skeleton className="h-96" />;
   const c = info.data;
   if (!c) return null;
+
+  if (c.provider && c.provider !== "beds24") {
+    // Feature 064: el asistente es de Beds24; con otro canal solo se muestra el estado.
+    return (
+      <div className="mx-auto max-w-2xl space-y-6">
+        <h1 className="text-2xl font-bold">{t.other(managerName(c))}</h1>
+        <Card className="space-y-2">
+          <Badge variant={c.status === "connected" ? "success" : "warning"}>{t.statuses[c.status]}</Badge>
+          {c.reason === "plan" && <p className="text-sm">{t.banner.plan(managerName(c))}</p>}
+          {c.last_verified_at && (
+            <CardDescription>{t.connected.since(stamp(c.last_verified_at, lang))}</CardDescription>
+          )}
+        </Card>
+        <HostexCheck />
+      </div>
+    );
+  }
 
   const connected = c.mode !== "manual" && c.status === "connected" && c.has_token;
   const current: Step = step ?? (connected ? 4 : 1);

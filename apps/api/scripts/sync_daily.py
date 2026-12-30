@@ -11,9 +11,11 @@ import asyncio
 from datetime import date, timedelta
 
 from app.channels.beds24 import Beds24Adapter
+from app.channels.factory import load_provider
 from app.core.config import settings
 from app.db.tenancy import tenant_session
 from app.models.account import FIRST_ACCOUNT_ID
+from app.models.enums import Provider
 from app.services import sync_service
 
 HORIZON_DAYS = 365
@@ -31,6 +33,9 @@ async def main() -> None:
     )
     try:
         async with tenant_session(FIRST_ACCOUNT_ID) as session:  # feature 026
+            if await load_provider(session) != Provider.beds24.value:  # feature 064
+                print("sync_daily: la cuenta ya no usa Beds24; nada que hacer.")
+                return
             today = date.today()
             run = await sync_service.import_remote(
                 session, adapter, today, today + timedelta(days=HORIZON_DAYS)

@@ -17,6 +17,7 @@ import { useActiveUnit } from "@/lib/active-unit";
 import { api, type PromotionInput } from "@/lib/api";
 import { dateWithYear, formatCOP, rangeLabel } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
+import { useManagerName } from "@/lib/use-manager";
 import { trServer } from "@/lib/i18n/server-messages";
 import { EXTERNAL_LINKS } from "@/lib/links";
 import type { Lang } from "@/lib/i18n/core";
@@ -36,6 +37,8 @@ export default function OffersPage() {
 function OffersPageContent() {
   const { m, lang } = useI18n();
   const t = m.offers;
+  const cm = useManagerName();
+  const isBeds24 = cm === "Beds24"; // las páginas de deals enlazadas son de Beds24
   const [unitTypeId] = useActiveUnit();
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({
@@ -311,13 +314,13 @@ function OffersPageContent() {
         <p className="text-sm text-muted-foreground">{t.guideIntro}</p>
         <dl className="grid gap-x-8 gap-y-5 text-sm @3xl:grid-cols-3">
           <GuideItem title={t.guide1Title} body={t.guide1Body} links={[]} />
-          <GuideItem title={t.guide2Title} body={t.guide2Body} links={[
-            [t.linkBookingDeals, EXTERNAL_LINKS.beds24BookingPromotions],
+          <GuideItem title={t.guide2Title} body={isBeds24 ? t.guide2Body(cm) : t.guide2Other} links={[
+            ...(isBeds24 ? [[t.linkBookingDeals, EXTERNAL_LINKS.beds24BookingPromotions] as [string, string]] : []),
             [t.linkBookingExtranet, EXTERNAL_LINKS.bookingExtranet],
           ]} />
           <GuideItem title={t.guide3Title} body={t.guide3Body} links={[
             [t.linkAirbnbDiscounts, EXTERNAL_LINKS.airbnbMulticalendar],
-            [t.linkAirbnbPromotions, EXTERNAL_LINKS.beds24AirbnbPromotions],
+            ...(isBeds24 ? [[t.linkAirbnbPromotions, EXTERNAL_LINKS.beds24AirbnbPromotions] as [string, string]] : []),
           ]} />
         </dl>
         <p className="flex max-w-prose gap-2 text-sm">

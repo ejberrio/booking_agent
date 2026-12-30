@@ -1,9 +1,10 @@
 // Mensajes de huéspedes (feature 045). El español es la referencia.
 const es = {
   title: "Mensajes",
-  intro: "Conversaciones con tus huéspedes de Airbnb y Booking.com, a través de Beds24.",
+  intro: (cm: string) => `Conversaciones con tus huéspedes de Airbnb y Booking.com, a través de ${cm}.`,
   empty: "No hay mensajes de los últimos 90 días.",
   unavailable: "Los mensajes requieren conectar Beds24.",
+  notYet: (cm: string) => `StayLever todavía no muestra los mensajes de ${cm}. Respóndelos en ${cm}.`,
   connect: "Conectar Beds24",
   unread: (n: number) => `${n} sin leer`,
   you: "Tú",
@@ -28,9 +29,10 @@ type Shape = typeof es;
 
 const en: Shape = {
   title: "Messages",
-  intro: "Conversations with your Airbnb and Booking.com guests, through Beds24.",
+  intro: (cm: string) => `Conversations with your Airbnb and Booking.com guests, through ${cm}.`,
   empty: "No messages in the last 90 days.",
   unavailable: "Messages require connecting Beds24.",
+  notYet: (cm: string) => `StayLever doesn't show ${cm} messages yet. Reply to them in ${cm}.`,
   connect: "Connect Beds24",
   unread: (n: number) => `${n} unread`,
   you: "You",
@@ -53,9 +55,10 @@ const en: Shape = {
 
 const pt: Shape = {
   title: "Mensagens",
-  intro: "Conversas com seus hóspedes do Airbnb e do Booking.com, pelo Beds24.",
+  intro: (cm: string) => `Conversas com seus hóspedes do Airbnb e do Booking.com, pelo ${cm}.`,
   empty: "Não há mensagens dos últimos 90 dias.",
   unavailable: "As mensagens exigem conectar o Beds24.",
+  notYet: (cm: string) => `O StayLever ainda não mostra as mensagens do ${cm}. Responda no ${cm}.`,
   connect: "Conectar o Beds24",
   unread: (n: number) => `${n} não lida${n === 1 ? "" : "s"}`,
   you: "Você",

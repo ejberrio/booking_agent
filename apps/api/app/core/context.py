@@ -80,12 +80,17 @@ async def _load_channel_mode(session: AsyncSession, ctx: RequestContext) -> None
 
     Sin usuario (modo `legacy`, cuenta nº 1 del host) la cuenta siempre está conectada.
     """
-    from app.channels.factory import set_channel_mode
+    from app.channels.factory import load_provider, set_channel_mode
     from app.models.account import Account
 
     if ctx.user_id is None:
+        try:
+            await load_provider(session)
+        except OSError:  # base caída: `/status` debe poder decirlo en vez de fallar
+            pass
         set_channel_mode(session, None)
         return
+    await load_provider(session)  # feature 064
     acc = await session.get(Account, ctx.account_id)
     set_channel_mode(session, acc.channel_mode if acc else None)
 

@@ -14,6 +14,7 @@ from datetime import UTC, date, datetime, timedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.channels.errors import AuthError, ChannelError, PlanRequired, RateLimited
+from app.channels.factory import HOSTEX_TOKEN
 from app.channels.hostex import HostexAdapter, price_of, reference_listing
 from app.core.config import settings
 from app.db.tenancy import current_account_id
@@ -21,7 +22,7 @@ from app.services.secret_service import get_secret
 
 log = logging.getLogger(__name__)
 
-SECRET = "hostex_access_token"
+SECRET = HOSTEX_TOKEN
 NIGHTS = 30
 _HISTORY = timedelta(days=400)  # el mismo año largo que importa la sincronización
 

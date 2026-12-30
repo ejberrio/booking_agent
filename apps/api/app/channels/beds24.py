@@ -138,7 +138,7 @@ class Beds24Adapter:
                 RemoteProperty(
                     external_id=str(p["propId"]),
                     name=p.get("name", ""),
-                    currency=p.get("currency", "COP"),
+                    currency=p.get("currency") or "",  # "" = no la informa
                     rooms=rooms,
                 )
             )

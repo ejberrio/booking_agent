@@ -18,8 +18,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.channels.base import ChannelManager, RemoteFixedPrice
-from app.channels.errors import AuthError, ChannelError
+from app.channels.errors import AuthError, ChannelError, PlanRequired
 from app.models.booking import Booking
+from app.services import currency_guard
 from app.services.privacy_service import keep_guest_name
 from app.models.calendar import CalendarDay, Rate
 from app.models.enums import (
@@ -103,21 +104,35 @@ async def _get_connection(session: AsyncSession) -> ChannelManagerConnection:
     return conn
 
 
+def _same_provider(session: AsyncSession) -> list:
+    """Filtro por Channel Manager (feature 064): los ids de Beds24 y de Hostex son números y
+    pueden coincidir. En modo sin conexión el adaptador devuelve las propias filas de la cuenta."""
+    from app.channels.factory import is_manual, provider_of
+
+    return [] if is_manual(session) else [Property.provider == provider_of(session)]
+
+
 async def _upsert_property(session: AsyncSession, rp) -> Property:
-    res = await session.execute(select(Property).where(Property.external_ref == rp.external_id))
+    from app.channels.factory import provider_of
+
+    provider = provider_of(session)
+    res = await session.execute(
+        select(Property).where(Property.external_ref == rp.external_id, *_same_provider(session))
+    )
     prop = res.scalar_one_or_none()
     if prop is None:
         # Feature 026 (FR-022): una propiedad del channel manager es de UNA sola cuenta.
-        if await property_taken_elsewhere(session, "beds24", str(rp.external_id)):
+        if await property_taken_elsewhere(session, provider, str(rp.external_id)):
             raise PropertyOwnedElsewhere(
                 "Esta propiedad ya está conectada a otra cuenta de StayLever"
             )
-        prop = Property(name=rp.name, currency=rp.currency, external_ref=rp.external_id)
+        prop = Property(name=rp.name, currency=rp.currency or "COP", external_ref=rp.external_id,
+                        provider=provider, remote_currency=rp.currency or None)
         session.add(prop)
         await session.flush()
     else:
         prop.name = rp.name
-        prop.currency = rp.currency
+        await currency_guard.adopt(session, prop, rp.currency)
     # Ubicación (feature 018): el remoto corrige cuando habla; su silencio no borra.
     if getattr(rp, "address", None):
         prop.address = rp.address
@@ -132,7 +147,10 @@ async def _upsert_property(session: AsyncSession, rp) -> Property:
 
 
 async def _upsert_unit(session: AsyncSession, prop: Property, ext_id: str, name: str, qty: int) -> UnitType:
-    res = await session.execute(select(UnitType).where(UnitType.external_ref == ext_id))
+    res = await session.execute(
+        select(UnitType).join(Property, Property.id == UnitType.property_id)
+        .where(UnitType.external_ref == ext_id, *_same_provider(session))
+    )
     unit = res.scalar_one_or_none()
     if unit is None:
         unit = UnitType(property_id=prop.id, name=name, units_count=qty, external_ref=ext_id)
@@ -182,6 +200,8 @@ async def _drop_ical_duplicates(session: AsyncSession) -> int:
 async def test_connection(
     session: AsyncSession, adapter: ChannelManager
 ) -> ChannelManagerConnection:
+    from app.services import connection_service
+
     conn = await _get_connection(session)
     try:
         info = await adapter.test_connection()
@@ -189,11 +209,12 @@ async def test_connection(
         conn.last_verified_at = _now()
         if info.properties:
             conn.account_label = info.properties[0].name
-    except AuthError:
-        conn.status = ConnectionStatus.invalid
+    except (AuthError, PlanRequired) as exc:
+        connection_service.mark_invalid(conn, connection_service.reason_of(exc))
     except ChannelError:
         conn.status = ConnectionStatus.invalid
     if conn.status == ConnectionStatus.connected:
+        conn.invalid_reason = None
         conn.invalid_since = conn.last_error = conn.alerted_at = conn.reminded_at = None
     await session.flush()
     return conn
@@ -250,6 +271,11 @@ async def import_remote(
             taken.append(str(rp.external_id))
             continue
         imported += 1
+        # Feature 064: con otra moneda, los precios no son comparables: ni se guardan ni se marcan
+        # como diferencia. Las reservas y la disponibilidad sí se sincronizan.
+        foreign_money = currency_guard.mismatch(prop) is not None
+        if await currency_guard.track(session, prop, run.id):
+            issues += 1
         units_by_room: dict[str, UnitType] = {}
         for room in rooms:
             unit = await _upsert_unit(session, prop, room.external_id, room.name, room.units_count)
@@ -288,7 +314,7 @@ async def import_remote(
             for rate in remote_rates:
                 existing = rates_by_day.get(rate.date)
                 # Sin precio remoto (0) NO se guarda como precio 0 (feature 023).
-                if rate.price <= 0:
+                if rate.price <= 0 or foreign_money:
                     pass
                 elif existing is None:
                     new_rate = Rate(unit_type_id=unit.id, date=rate.date, base_price=rate.price)
@@ -461,6 +487,7 @@ async def publish_price(
         return run
 
     try:
+        await currency_guard.ensure(session, adapter, unit)  # feature 064
         result = await adapter.set_rate_range(unit.external_ref, date_from, date_to, price)
     except ChannelError as exc:
         # La publicación falló (p. ej. credenciales/propKey): se registra incidencia,

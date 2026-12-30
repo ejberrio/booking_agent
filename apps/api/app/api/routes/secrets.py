@@ -187,8 +187,13 @@ async def _test_search() -> dict:
 async def _test_beds24(session: AsyncSession) -> dict:
     from app.api.routes.sync import get_adapter
     from app.channels.errors import AuthError
+    from app.channels.factory import provider_of
+    from app.models.enums import Provider
+    from app.services import connection_service
 
-    adapter = get_adapter(session)
+    # Feature 064: se prueba la clave de Beds24, aunque la cuenta use otro Channel Manager.
+    beds24 = provider_of(session) == Provider.beds24.value
+    adapter = get_adapter(session) if beds24 else connection_service.beds24_adapter(session)
     try:
         info = await adapter.test_connection()
         if info.ok:

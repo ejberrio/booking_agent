@@ -276,6 +276,22 @@ const PATTERNS: Pattern[] = [
     en: (m) => `Beds24 didn't respond (${m[1]})`,
     pt: (m) => `O Beds24 não respondeu (${m[1]})`,
   },
+  // --- moneda y canal de la cuenta (feature 064) ---
+  {
+    re: /^el anuncio está en (\w+) y StayLever maneja (\w+): no se envían precios hasta que coincidan$/,
+    en: (m) => `the listing is in ${m[1]} and StayLever uses ${m[2]}: no prices are sent until they match`,
+    pt: (m) => `o anúncio está em ${m[1]} e o StayLever usa ${m[2]}: nenhum preço é enviado até coincidirem`,
+  },
+  {
+    re: /^el Channel Manager no informa la moneda del anuncio: no se envían precios sin saberla$/,
+    en: () => "the channel manager doesn't report the listing's currency: no prices are sent without knowing it",
+    pt: () => "o channel manager não informa a moeda do anúncio: nenhum preço é enviado sem sabê-la",
+  },
+  {
+    re: /^Esta cuenta está conectada con (\w+)\.$/,
+    en: (m) => `This account is connected with ${m[1]}.`,
+    pt: (m) => `Esta conta está conectada com o ${m[1]}.`,
+  },
   {
     re: /^Hostex (rechazó|no pudo responder) la consulta \((?:código) (\d+)(.*)\)$/,
     en: (m) => `Hostex ${m[1] === "rechazó" ? "rejected" : "couldn't answer"} the request (code ${m[2]}${m[3]})`,

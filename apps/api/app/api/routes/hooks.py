@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.routes.sync import get_adapter
+from app.channels.factory import load_provider
 from app.core.context import require_ctx
 from app.db.session import get_session
 from app.db.tenancy import set_tenant
@@ -34,6 +35,7 @@ async def beds24_booking_webhook(request: Request, session: AsyncSession = Depen
         raise HTTPException(status_code=401, detail="No autorizado")
     # La clave identifica la cuenta: todo lo que sigue ocurre SOLO en ella.
     set_tenant(session, account_id)
+    await load_provider(session)
 
     hint = webhook_service.parse_hint(await request.body())
     adapter = get_adapter(session)

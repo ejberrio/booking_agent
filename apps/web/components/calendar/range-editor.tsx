@@ -12,6 +12,7 @@ import { shortDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { trServer } from "@/lib/i18n/server-messages";
 import type { AvailabilityAction, AvailabilityPreview, ChangePreview } from "@/lib/types";
+import { useManagerName } from "@/lib/use-manager";
 
 interface Props {
   unitTypeId: number;
@@ -21,6 +22,7 @@ interface Props {
 
 export function RangeEditor({ unitTypeId, selection, onApplied }: Props) {
   const { m } = useI18n();
+  const cm = useManagerName();
   const [price, setPrice] = useState("");
   const [preview, setPreview] = useState<ChangePreview | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,7 +63,12 @@ export function RangeEditor({ unitTypeId, selection, onApplied }: Props) {
         await doPreview();
         return;
       }
-      toast.success(m.calendar.appliedDays(res.applied_days.length));
+      if (res.publish_issues > 0) {
+        // El precio no llegó al canal (sin conexión, otra moneda…): no decir "aplicado" sin más.
+        toast.warning(m.calendar.priceNotConfirmed(res.publish_issues, cm), { duration: 15_000 });
+      } else {
+        toast.success(m.calendar.appliedDays(res.applied_days.length));
+      }
       setPreview(null);
       setPrice("");
       onApplied();
@@ -108,7 +115,7 @@ export function RangeEditor({ unitTypeId, selection, onApplied }: Props) {
       const n = res.applied.length;
       if (res.publish_issues > 0) {
         // El CM no confirmó (p. ej. Beds24 acepta abrir pero no lo aplica): decirlo claro.
-        toast.warning(m.calendar.availNotConfirmed(res.publish_issues), { duration: 15_000 });
+        toast.warning(m.calendar.availNotConfirmed(res.publish_issues, cm), { duration: 15_000 });
       } else {
         toast.success(availAction === "block" ? m.calendar.blockedNights(n) : m.calendar.reopenedNights(n));
       }

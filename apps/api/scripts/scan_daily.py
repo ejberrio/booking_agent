@@ -19,8 +19,8 @@ from datetime import date, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.channels.errors import AuthError
-from app.channels.factory import get_adapter, has_credentials, set_channel_mode
+from app.channels.errors import AuthError, PlanRequired
+from app.channels.factory import get_adapter, has_credentials, load_provider, set_channel_mode
 from app.db.tenancy import platform_session, tenant_session
 from app.domain import municipalities
 from app.llm.client import default_llm
@@ -83,18 +83,17 @@ async def sync_account(session: AsyncSession, today: date) -> str:
             f"sync #{run.id} {run.status.value} creadas={run.created_count} "
             f"actualizadas={run.updated_count} incidencias={run.issue_count}"
         )
-    except AuthError:
-        # Feature 044: Beds24 rechazó el token → conexión caída, aviso una sola vez.
+    except (AuthError, PlanRequired) as exc:
+        # Feature 044: clave rechazada → conexión caída, aviso una sola vez. Un plan vencido
+        # (feature 064) también la tumba, pero lleva su propio aviso.
         await session.rollback()
         try:
-            alerted = await connection_service.record_auth_failure(
-                session, "Beds24 rechazó el acceso (token revocado o vencido)"
-            )
+            alerted = await connection_service.record_failure(session, exc)
             await session.commit()
         except Exception:  # noqa: BLE001
             await session.rollback()
             alerted = False
-        return f"sync falló (AuthError); conexión marcada caída{' y avisada' if alerted else ''}"
+        return f"sync falló ({type(exc).__name__}); conexión marcada caída{' y avisada' if alerted else ''}"
     except Exception as exc:  # solo el tipo: nunca mensajes que puedan llevar secretos
         await session.rollback()
         return f"sync falló ({type(exc).__name__}); se continúa"
@@ -248,6 +247,7 @@ async def run_all(today: date | None = None, *, search=None, llm=None, market_fa
         try:
             async with tenant_session(account_id) as session:
                 set_channel_mode(session, modes[account_id])
+                await load_provider(session)  # feature 064
                 if modes[account_id] == "manual":
                     # Sin conexión (feature 029): la ocupación llega de los iCal del anfitrión.
                     rep = await ical_service.sync_account(session, today=today)

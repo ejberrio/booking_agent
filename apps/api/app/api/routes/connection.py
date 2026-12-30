@@ -11,12 +11,19 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.channels.factory import get_adapter, is_manual
+from app.channels.factory import (
+    PROVIDER_NAMES,
+    PROVIDER_SECRETS,
+    get_adapter,
+    is_manual,
+    provider_of,
+)
 from app.core.config import settings
 from app.core.context import RequestContext, require_ctx, require_platform_admin
 from app.db.cross_account import property_taken_elsewhere
 from app.db.tenancy import current_account_id
 from app.db.session import get_session
+from app.models.enums import Provider
 from app.services import connection_service, hostex_service, secret_service, sync_service
 
 router = APIRouter()
@@ -39,6 +46,15 @@ async def _require_owner(session: AsyncSession, ctx: RequestContext) -> None:
     ).scalar_one_or_none()
     if role != "owner":
         raise HTTPException(status_code=403, detail="Solo el dueño de la cuenta puede conectar Beds24")
+
+
+def _require_beds24(session: AsyncSession) -> None:
+    """El asistente es de Beds24: en una cuenta con otro Channel Manager cambiaría su conexión."""
+    if provider_of(session) != Provider.beds24.value:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Esta cuenta está conectada con {PROVIDER_NAMES[provider_of(session)]}.",
+        )
 
 
 async def _rooms(session: AsyncSession) -> dict:
@@ -74,10 +90,11 @@ def _adapter(session: AsyncSession):
 async def connection_status(session: AsyncSession = Depends(get_session)):
     conn = await connection_service.get(session)
     await session.commit()
-    has_token = bool(secret_service.get_secret("beds24_refresh_token",
+    has_token = bool(secret_service.get_secret(PROVIDER_SECRETS[provider_of(session)],
                                                current_account_id(session)))
     return {
         "mode": "manual" if is_manual(session) else "connected",
+        "provider": provider_of(session),
         "sandbox": settings.sandbox,
         "has_token": has_token or settings.sandbox,
         "selected_rooms": conn.selected_rooms,
@@ -97,6 +114,7 @@ async def redeem(req: RedeemIn, session: AsyncSession = Depends(get_session),
     from app.channels.errors import AuthError, ChannelError
 
     await _require_owner(session, ctx)
+    _require_beds24(session)
     code = req.code.strip()
     if not code:
         raise HTTPException(status_code=422, detail="El código no puede estar vacío")
@@ -138,6 +156,7 @@ async def redeem(req: RedeemIn, session: AsyncSession = Depends(get_session),
 async def rooms(session: AsyncSession = Depends(get_session)):
     from app.channels.errors import AuthError, ChannelError
 
+    _require_beds24(session)
     try:
         return await _rooms(session)
     except AuthError:
@@ -155,6 +174,7 @@ async def save_selection(req: SelectionIn, session: AsyncSession = Depends(get_s
                          ctx: RequestContext = Depends(require_ctx)):
     """Paso 3: qué habitaciones sincroniza la cuenta. La importación (paso 4) es `/sync/import`."""
     await _require_owner(session, ctx)
+    _require_beds24(session)
     if req.room_ids is not None and not req.room_ids:
         raise HTTPException(status_code=422, detail="Elige al menos una habitación")
     await connection_service.set_selection(session, req.room_ids)
@@ -176,6 +196,7 @@ async def link_manual(req: LinkIn, session: AsyncSession = Depends(get_session),
     from app.channels.errors import AuthError, ChannelError
 
     await _require_owner(session, ctx)
+    _require_beds24(session)
     if not is_manual(session):
         raise HTTPException(status_code=409, detail="La cuenta ya está conectada a Beds24.")
     if any(r not in req.room_ids for r in req.links.values()):

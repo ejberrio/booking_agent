@@ -40,6 +40,8 @@ class ChannelManagerConnection(Base, AccountOwned, TimestampMixin):
     # conexión (desde cuándo está caída y cuándo se avisó, para avisar una sola vez).
     selected_rooms: Mapped[list | None] = mapped_column(JSONBType, nullable=True)
     invalid_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Feature 064: por qué está caída: "auth" (clave rechazada) o "plan" (vencido o sin API).
+    invalid_reason: Mapped[str | None] = mapped_column(String(10), nullable=True)
     last_error: Mapped[str | None] = mapped_column(String(200), nullable=True)
     alerted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

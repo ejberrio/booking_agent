@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func, select, text
 
 from app.api.routes.sync import get_adapter
-from app.channels.factory import has_credentials
+from app.channels.factory import has_credentials, load_provider
 from app.core.config import settings
 from app.core.context import RequestContext, require_ctx
 from app.db.session import SessionLocal
@@ -51,6 +51,7 @@ async def _beds24_status(account_id: int) -> str:
     try:
         async with asyncio.timeout(8):
             async with tenant_session(account_id) as session:
+                await load_provider(session)
                 if not has_credentials(session):
                     result = "unconfigured"  # cuenta sin channel manager (feature 026)
                 else:
