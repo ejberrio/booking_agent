@@ -2,6 +2,7 @@ import { getActiveLang } from "@/lib/i18n/core";
 import { trServer } from "@/lib/i18n/server-messages";
 import type {
   HostFactList,
+  HostexReport,
   AreaEvent,
   EventFlagList,
   EventSourceList,
@@ -509,6 +510,11 @@ export const api = {
     req<{ selected_rooms: string[] | null }>(`/connection/beds24/selection`, {
       method: "PUT", body: JSON.stringify({ room_ids }),
     }),
+
+  // Feature 063: comprobar Hostex (solo lectura, administrador)
+  hostexStatus: () => req<{ sandbox: boolean; has_token: boolean }>(`/connection/hostex`),
+  checkHostex: (token: string | null) =>
+    req<HostexReport>(`/connection/hostex/check`, { method: "POST", body: JSON.stringify({ token }) }),
 
   // Sync
   testConnection: () => req<ConnectionStatus>(`/sync/test`, { method: "POST" }),

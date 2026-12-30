@@ -52,6 +52,15 @@ SECRET_NAMES: dict[str, dict[str, str]] = {
         "service": "Todo el canal (precios, reservas, disponibilidad)",
         "test": "beds24",
     },
+    # Feature 063: clave de la Open API de Hostex. Mientras la conexión sea solo una
+    # comprobación, únicamente la ve el administrador de plataforma (`admin_only`).
+    "hostex_access_token": {
+        "scope": "account",
+        "label": "Hostex access token",
+        "service": "Comprobar la conexión con Hostex (solo lectura)",
+        "test": "hostex",
+        "admin_only": "1",
+    },
     # Feature 020: la genera la app (Ajustes → Avisos en tiempo real) y se pega en
     # Beds24 como Custom Header. Sin variable de entorno: ausente = avisos apagados.
     "beds24_webhook_key": {
@@ -233,7 +242,7 @@ async def status(session: AsyncSession, *, include_platform: bool = True) -> lis
     out: list[dict] = []
     for name, meta in SECRET_NAMES.items():
         scope = meta["scope"]
-        if scope == PLATFORM and not include_platform:
+        if (scope == PLATFORM or meta.get("admin_only")) and not include_platform:
             continue
         if scope == ACCOUNT and account_id is None:
             continue

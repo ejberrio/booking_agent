@@ -24,6 +24,18 @@ export function formatCOP(value: string | number | null | undefined, lang?: Lang
   return cop(lang).format(n);
 }
 
+/** Valor en la moneda que indique el canal; sin moneda conocida, solo el número. */
+export function formatMoney(value: string | number | null, currency: string | null, lang?: Lang): string {
+  const n = Number(value ?? NaN);
+  if (Number.isNaN(n)) return "—";
+  if (!currency) return formatNumber(n, lang);
+  try {
+    return new Intl.NumberFormat(locale(lang), { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
+  } catch {
+    return `${formatNumber(n, lang)} ${currency}`;
+  }
+}
+
 export function formatNumber(value: number, lang?: Lang): string {
   return new Intl.NumberFormat(locale(lang)).format(value);
 }

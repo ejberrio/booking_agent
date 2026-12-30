@@ -758,6 +758,22 @@ export type Beds24Rooms = {
   properties: Beds24Property[]; all: boolean; ok?: boolean; account?: string | null; manual_units?: ManualUnit[];
 };
 
+// Feature 063: comprobación de Hostex (solo lectura, sin datos de huéspedes).
+export type HostexListing = {
+  channel: string; currency: string | null; reference: boolean; nights: number; priced: number;
+  min_price: string | null; max_price: string | null;
+};
+export type HostexProperty = {
+  id: string; name: string; currency: string | null; listings: HostexListing[]; flags: string[];
+  nights: number; free_nights: number;
+  bookings: { upcoming: number; past: number; cancelled: number; with_amount: number; next_check_in: string | null } | null;
+};
+export type HostexReport = {
+  sample: boolean; checked_at: string; window_nights: number;
+  unread: { part: string; detail: string }[];  // consultas que fallaron, con su causa
+  channels: { channel: string; status: string }[] | null; properties: HostexProperty[];
+};
+
 // Feature 045: mensajes de huéspedes.
 export type Conversation = {
   booking: string; unit: string | null; channel: string; check_in: string; check_out: string;

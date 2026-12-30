@@ -144,6 +144,44 @@ const EXACT: Record<string, Tr> = {
     en: "Beds24 rejected the code (expired or already used?). Generate a new one.",
     pt: "O Beds24 rejeitou o código (expirado ou já usado?). Gere um novo.",
   },
+  // --- Hostex (feature 063) ---
+  "respuesta con una forma inesperada": { en: "unexpected response format", pt: "resposta com formato inesperado" },
+  "Ambiente de pruebas: no guardes aquí la clave real de Hostex": {
+    en: "Test environment: don't save your real Hostex key here",
+    pt: "Ambiente de testes: não salve aqui a chave real do Hostex",
+  },
+  "Esa clave no tiene el formato de Hostex. Cópiala de nuevo.": {
+    en: "That key doesn't have Hostex's format. Copy it again.",
+    pt: "Essa chave não tem o formato do Hostex. Copie de novo.",
+  },
+  "Pega la clave de Hostex": {
+    en: "Paste the Hostex key",
+    pt: "Cole a chave do Hostex",
+  },
+  "Hostex rechazó la clave (¿vencida o borrada?). Crea una nueva.": {
+    en: "Hostex rejected the key (expired or deleted?). Create a new one.",
+    pt: "O Hostex rejeitou a chave (expirada ou apagada?). Crie uma nova.",
+  },
+  "Hostex dice que el plan está vencido o no incluye la API. Revísalo en Hostex.": {
+    en: "Hostex says the plan has expired or doesn't include the API. Check it in Hostex.",
+    pt: "O Hostex diz que o plano expirou ou não inclui a API. Confira no Hostex.",
+  },
+  "Hostex está limitando las consultas. Intenta en unos minutos.": {
+    en: "Hostex is limiting requests. Try again in a few minutes.",
+    pt: "O Hostex está limitando as consultas. Tente em alguns minutos.",
+  },
+  "Hostex no respondió. Intenta en unos minutos.": {
+    en: "Hostex didn't respond. Try again in a few minutes.",
+    pt: "O Hostex não respondeu. Tente em alguns minutos.",
+  },
+  "Hostex respondió algo que StayLever no entiende todavía.": {
+    en: "Hostex replied with something StayLever doesn't understand yet.",
+    pt: "O Hostex respondeu algo que o StayLever ainda não entende.",
+  },
+  "el plan de Hostex está vencido o no incluye la API": {
+    en: "the Hostex plan has expired or doesn't include the API",
+    pt: "o plano do Hostex expirou ou não inclui a API",
+  },
   "Avisos no configurados": { en: "Notifications not configured", pt: "Avisos não configurados" },
   "No autorizado": { en: "Unauthorized", pt: "Não autorizado" },
   "API no disponible": { en: "API unavailable", pt: "API indisponível" },
@@ -237,6 +275,11 @@ const PATTERNS: Pattern[] = [
     re: /^Beds24 no respondió \((\w+)\)$/,
     en: (m) => `Beds24 didn't respond (${m[1]})`,
     pt: (m) => `O Beds24 não respondeu (${m[1]})`,
+  },
+  {
+    re: /^Hostex (rechazó|no pudo responder) la consulta \((?:código) (\d+)(.*)\)$/,
+    en: (m) => `Hostex ${m[1] === "rechazó" ? "rejected" : "couldn't answer"} the request (code ${m[2]}${m[3]})`,
+    pt: (m) => `O Hostex ${m[1] === "rechazó" ? "rejeitou" : "não conseguiu responder"} a consulta (código ${m[2]}${m[3]})`,
   },
   {
     re: /^conexión OK \((\d+) propiedad(?:es)?\)$/,

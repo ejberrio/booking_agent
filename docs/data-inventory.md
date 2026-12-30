@@ -44,6 +44,7 @@ de cobrar (Fase 1). Versión de los documentos públicos: `LEGAL_VERSION` en
 | Google (Entrar con Google) | EE. UU. | Inicio de sesión del usuario que lo elige |
 | MinCIT (API para PMS de la TRA) | Colombia | Datos de la TRA del huésped y acompañantes, solo cuando el anfitrión pulsa «Enviar TRA» |
 | Beds24 | Alemania / UE | Es el channel manager del anfitrión: origen de reservas y destino de precios |
+| Hostex (feature 063, en prueba) | EE. UU. y Canadá (soporte también desde China) | Channel manager alternativo. Por ahora solo lo consulta el administrador para comprobar su propia cuenta: se leen reservas en memoria y se muestran cantidades, no se guarda nada salvo la clave (cifrada) |
 | Cloudflare | EE. UU. | DNS y reenvío de hello@/privacy@/support@ a la bandeja del administrador |
 
 ## Derechos del titular

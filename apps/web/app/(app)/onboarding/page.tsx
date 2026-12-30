@@ -5,6 +5,7 @@ import { Check, Copy, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
+import { HostexCheck } from "@/components/connection/hostex-check";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription } from "@/components/ui/card";
@@ -257,6 +258,8 @@ export default function ConnectPage() {
           )}
         </Card>
       )}
+
+      {step === null && <HostexCheck />}
     </div>
   );
 }
