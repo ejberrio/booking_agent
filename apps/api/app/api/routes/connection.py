@@ -219,7 +219,13 @@ class HostexCheckIn(BaseModel):
 async def hostex_check(req: HostexCheckIn, session: AsyncSession = Depends(get_session)):
     """Lee Hostex y resume lo que StayLever recibiría. La cuenta sigue con su conexión actual.
     La clave nueva se guarda solo si Hostex la acepta, y nunca en el ambiente de pruebas."""
-    from app.channels.errors import AuthError, ChannelError, PlanRequired, RateLimited
+    from app.channels.errors import (
+        AuthError,
+        ChannelError,
+        PlanRequired,
+        RateLimited,
+        RequestRejected,
+    )
 
     token = (req.token or "").strip() or None
     if token and not (token.isascii() and token.isprintable() and " " not in token):
@@ -243,6 +249,8 @@ async def hostex_check(req: HostexCheckIn, session: AsyncSession = Depends(get_s
         raise HTTPException(
             status_code=429, detail="Hostex está limitando las consultas. Intenta en unos minutos.",
         ) from None
+    except RequestRejected as exc:  # mensaje propio: código y referencia, sin la respuesta
+        raise HTTPException(status_code=502, detail=str(exc)) from None
     except ChannelError:
         raise HTTPException(
             status_code=503, detail="Hostex no respondió. Intenta en unos minutos.",

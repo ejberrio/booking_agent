@@ -20,6 +20,11 @@ const es = {
     active: "conectado", connecting: "conectando", disconnected: "desconectado",
     exception: "con error", unknown: "sin confirmar",
   } as Record<string, string>,
+  unreadTitle: "No se pudo leer todo",
+  parts: {
+    channels: "Canales", room_types: "Tipos de habitación", prices: "Precios",
+    availability: "Disponibilidad", bookings: "Reservas",
+  } as Record<string, string>,
   noProperties: "Hostex todavía no tiene propiedades. Créalas o impórtalas allí y vuelve a comprobar.",
   pricesTitle: (n: number) => `Precios de las próximas ${nights(n)}`,
   priced: (n: number, total: number) => `${n} de ${nights(total)} con precio`,
@@ -61,6 +66,11 @@ const en: Shape = {
     active: "connected", connecting: "connecting", disconnected: "disconnected",
     exception: "with an error", unknown: "not confirmed",
   },
+  unreadTitle: "Some data could not be read",
+  parts: {
+    channels: "Channels", room_types: "Room types", prices: "Prices",
+    availability: "Availability", bookings: "Bookings",
+  },
   noProperties: "Hostex has no properties yet. Create or import them there and check again.",
   pricesTitle: (n) => `Prices for the next ${nightsEn(n)}`,
   priced: (n, total) => `${n} of ${nightsEn(total)} priced`,
@@ -99,6 +109,11 @@ const pt: Shape = {
   channelStatus: {
     active: "conectado", connecting: "conectando", disconnected: "desconectado",
     exception: "com erro", unknown: "sem confirmação",
+  },
+  unreadTitle: "Não foi possível ler tudo",
+  parts: {
+    channels: "Canais", room_types: "Tipos de quarto", prices: "Preços",
+    availability: "Disponibilidade", bookings: "Reservas",
   },
   noProperties: "O Hostex ainda não tem propriedades. Crie ou importe lá e verifique de novo.",
   pricesTitle: (n) => `Preços das próximas ${nightsPt(n)}`,

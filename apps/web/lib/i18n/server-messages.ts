@@ -145,6 +145,11 @@ const EXACT: Record<string, Tr> = {
     pt: "O Beds24 rejeitou o código (expirado ou já usado?). Gere um novo.",
   },
   // --- Hostex (feature 063) ---
+  "respuesta con una forma inesperada": { en: "unexpected response format", pt: "resposta com formato inesperado" },
+  "Ambiente de pruebas: no guardes aquí la clave real de Hostex": {
+    en: "Test environment: don't save your real Hostex key here",
+    pt: "Ambiente de testes: não salve aqui a chave real do Hostex",
+  },
   "Esa clave no tiene el formato de Hostex. Cópiala de nuevo.": {
     en: "That key doesn't have Hostex's format. Copy it again.",
     pt: "Essa chave não tem o formato do Hostex. Copie de novo.",
@@ -270,6 +275,11 @@ const PATTERNS: Pattern[] = [
     re: /^Beds24 no respondió \((\w+)\)$/,
     en: (m) => `Beds24 didn't respond (${m[1]})`,
     pt: (m) => `O Beds24 não respondeu (${m[1]})`,
+  },
+  {
+    re: /^Hostex (rechazó|no pudo responder) la consulta \((?:código) (\d+)(.*)\)$/,
+    en: (m) => `Hostex ${m[1] === "rechazó" ? "rejected" : "couldn't answer"} the request (code ${m[2]}${m[3]})`,
+    pt: (m) => `O Hostex ${m[1] === "rechazó" ? "rejeitou" : "não conseguiu responder"} a consulta (código ${m[2]}${m[3]})`,
   },
   {
     re: /^conexión OK \((\d+) propiedad(?:es)?\)$/,

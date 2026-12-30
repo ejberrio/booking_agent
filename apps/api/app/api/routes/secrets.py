@@ -64,6 +64,10 @@ async def set_secret(
     ctx: RequestContext = Depends(require_ctx),
 ):
     _allowed(name, ctx)
+    if settings.sandbox and name == "hostex_access_token":
+        raise HTTPException(
+            status_code=409, detail="Ambiente de pruebas: no guardes aquí la clave real de Hostex"
+        )
     try:
         await secret_service.set_secret(session, name, req.value)
         await session.commit()

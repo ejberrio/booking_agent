@@ -17,5 +17,9 @@ class WriteUnverified(ChannelError):
     """La escritura se envió pero no pudo verificarse al releer."""
 
 
+class RequestRejected(ChannelError):
+    """El proveedor entendió la petición y la rechazó: repetirla igual no sirve."""
+
+
 class PlanRequired(ChannelError):
     """La cuenta del proveedor no tiene un plan vigente que incluya la API (no es la clave)."""

@@ -14,6 +14,7 @@ import { api } from "@/lib/api";
 import { channelName } from "@/lib/channel";
 import { formatMoney, shortDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
+import { trServer } from "@/lib/i18n/server-messages";
 import type { Lang } from "@/lib/i18n/core";
 import type { HostexListing, HostexProperty } from "@/lib/types";
 
@@ -22,7 +23,7 @@ const HOSTEX_URL = "https://app.hostex.ai/";
 
 /** Feature 063: qué recibiría StayLever desde Hostex. Solo lectura y solo para el administrador. */
 export function HostexCheck() {
-  const { m } = useI18n();
+  const { m, lang } = useI18n();
   const t = m.hostex;
   const qc = useQueryClient();
   const me = useQuery({ queryKey: ["me"], queryFn: api.me, staleTime: 5 * 60_000 });
@@ -92,7 +93,15 @@ export function HostexCheck() {
 
       {report && (
         <div className="space-y-5 border-t border-border pt-4" aria-live="polite">
-          <div>
+          {report.unread.length > 0 && (
+            <div className="rounded-md bg-accent-subtle px-3 py-2 text-sm text-accent">
+              <p className="font-semibold">{t.unreadTitle}</p>
+              <ul className="mt-1 space-y-0.5">
+                {report.unread.map((u) => <li key={u.part}>{t.parts[u.part] ?? u.part}: {trServer(u.detail, lang)}</li>)}
+              </ul>
+            </div>
+          )}
+          {report.channels && <div>
             <h3 className="text-sm font-semibold">{t.channelsTitle}</h3>
             {report.channels.length === 0 ? (
               <p className="mt-1 text-sm text-muted-foreground">{t.noChannels}</p>
@@ -108,7 +117,7 @@ export function HostexCheck() {
                 ))}
               </ul>
             )}
-          </div>
+          </div>}
           {report.properties.length === 0 && <p className="text-sm text-muted-foreground">{t.noProperties}</p>}
           {report.properties.map((p) => <Property key={p.id} p={p} days={report.window_nights} />)}
         </div>
@@ -147,10 +156,12 @@ function Property({ p, days }: { p: HostexProperty; days: number }) {
       )}
       <ul className="space-y-1 text-sm">
         {p.nights > 0 && <li>{t.free(p.free_nights, p.nights)}</li>}
-        <li>{t.upcoming(b.upcoming)}{b.next_check_in && `, ${t.next(shortDate(b.next_check_in, lang))}`}</li>
-        <li className="text-muted-foreground">
-          {t.past(b.past)} · {t.cancelled(b.cancelled)} · {t.withAmount(b.with_amount, b.upcoming + b.past)}
-        </li>
+        {b && <li>{t.upcoming(b.upcoming)}{b.next_check_in && `, ${t.next(shortDate(b.next_check_in, lang))}`}</li>}
+        {b && (
+          <li className="text-muted-foreground">
+            {t.past(b.past)} · {t.cancelled(b.cancelled)} · {t.withAmount(b.with_amount, b.upcoming + b.past)}
+          </li>
+        )}
       </ul>
       {p.flags.length > 0 && (
         <ul className="space-y-1.5 text-sm text-accent">

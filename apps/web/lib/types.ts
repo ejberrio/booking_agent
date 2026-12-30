@@ -766,11 +766,12 @@ export type HostexListing = {
 export type HostexProperty = {
   id: string; name: string; currency: string | null; listings: HostexListing[]; flags: string[];
   nights: number; free_nights: number;
-  bookings: { upcoming: number; past: number; cancelled: number; with_amount: number; next_check_in: string | null };
+  bookings: { upcoming: number; past: number; cancelled: number; with_amount: number; next_check_in: string | null } | null;
 };
 export type HostexReport = {
   sample: boolean; checked_at: string; window_nights: number;
-  channels: { channel: string; status: string }[]; properties: HostexProperty[];
+  unread: { part: string; detail: string }[];  // consultas que fallaron, con su causa
+  channels: { channel: string; status: string }[] | null; properties: HostexProperty[];
 };
 
 // Feature 045: mensajes de huéspedes.

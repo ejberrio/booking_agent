@@ -7,15 +7,19 @@ lleva nombres ni ningún otro dato de huéspedes.
 
 from __future__ import annotations
 
+import logging
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.channels.errors import AuthError, ChannelError, PlanRequired, RateLimited
 from app.channels.hostex import HostexAdapter, price_of, reference_listing
 from app.core.config import settings
 from app.db.tenancy import current_account_id
 from app.services.secret_service import get_secret
+
+log = logging.getLogger(__name__)
 
 SECRET = "hostex_access_token"
 NIGHTS = 30
@@ -34,16 +38,34 @@ def adapter(session: AsyncSession, token: str | None = None) -> HostexAdapter:
 async def check(cm: HostexAdapter, today: date | None = None) -> dict:
     today = today or date.today()
     last = today + timedelta(days=NIGHTS - 1)
+    unread: list[dict] = []
+
+    async def part(name: str, call, default):
+        """Una consulta que falla no tumba el resto: se informa cuál y por qué. Las causas que
+        afectan a todas (clave, plan, límite de consultas) sí detienen la comprobación."""
+        try:
+            return await call
+        except (AuthError, PlanRequired, RateLimited):
+            raise
+        except ChannelError as exc:
+            unread.append({"part": name, "detail": str(exc)})
+        except (AttributeError, KeyError, TypeError, ValueError) as exc:
+            # Forma distinta a la documentada. Solo el tipo: la respuesta trae datos de huéspedes.
+            log.warning("hostex: %s con forma inesperada (%s)", name, type(exc).__name__)
+            unread.append({"part": name, "detail": "respuesta con una forma inesperada"})
+        return default
+
     props = await cm.get_properties()
-    accounts = await cm.get_channel_accounts()
-    grouped = await cm.get_room_type_properties()
+    accounts = await part("channels", cm.get_channel_accounts(), None)
+    grouped = await part("room_types", cm.get_room_type_properties(), set())
     listings = {p.external_id: await cm.listings(p.external_id) for p in props}
-    calendars = await cm.get_listing_calendars(
-        list({x.key: x for xs in listings.values() for x in xs}.values()), today, last)
+    calendars = await part("prices", cm.get_listing_calendars(
+        list({x.key: x for xs in listings.values() for x in xs}.values()), today, last), None)
     ids = [p.external_id for p in props]
-    free = await cm.get_availability(ids, today, last) if ids else {}
+    free = await part("availability", cm.get_availability(ids, today, last), {}) if ids else {}
+    booked = await part("bookings", cm.get_bookings(None, today - _HISTORY), None) if ids else []
     stays = defaultdict(list)
-    for b in await cm.get_bookings(None, today - _HISTORY) if ids else []:
+    for b in booked or []:
         stays[b.room_external_id].append(b)
 
     out = []
@@ -52,7 +74,7 @@ async def check(cm: HostexAdapter, today: date | None = None) -> dict:
         ref = reference_listing(own)
         rows = []
         for x in own:
-            days = calendars.get(x.key, {})
+            days = (calendars or {}).get(x.key, {})
             prices = [v for d in days.values() if (v := price_of(d)) > 0]
             rows.append({
                 "channel": x.channel, "currency": x.currency, "reference": x == ref,
@@ -69,14 +91,14 @@ async def check(cm: HostexAdapter, today: date | None = None) -> dict:
             ("room_type", p.external_id in grouped),
             ("mixed_currency", len(currencies) > 1),
             ("no_currency", any(not x.currency for x in own)),
-            ("no_prices", any(r["priced"] < r["nights"] or not r["nights"] for r in rows)),
+            ("no_prices", calendars is not None and any(r["priced"] < r["nights"] or not r["nights"] for r in rows)),
         ) if on]
         nights = free.get(p.external_id, {})
         out.append({
             "id": p.external_id, "name": p.name, "currency": p.currency or None,
             "listings": rows, "flags": flags,
             "nights": len(nights), "free_nights": sum(nights.values()),
-            "bookings": {
+            "bookings": None if booked is None else {
                 "upcoming": len(coming), "past": len(ok) - len(coming),
                 "cancelled": len(mine) - len(ok),
                 "with_amount": sum(1 for b in ok if b.amount),
@@ -86,6 +108,8 @@ async def check(cm: HostexAdapter, today: date | None = None) -> dict:
     return {
         "sample": settings.sandbox, "checked_at": datetime.now(UTC).isoformat(),
         "window_nights": NIGHTS,
-        "channels": [{"channel": c, "status": s} for c, s in accounts],
+        "unread": unread,
+        "channels": None if accounts is None else [
+            {"channel": c, "status": s} for c, s in accounts],
         "properties": out,
     }

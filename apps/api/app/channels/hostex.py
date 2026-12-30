@@ -19,6 +19,7 @@ sale el nombre; los errores usan textos fijos y nunca incluyen la respuesta ni l
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -39,7 +40,15 @@ from app.channels.base import (
     RemoteRoom,
     WriteResult,
 )
-from app.channels.errors import AuthError, ChannelError, PlanRequired, RateLimited
+from app.channels.errors import (
+    AuthError,
+    ChannelError,
+    PlanRequired,
+    RateLimited,
+    RequestRejected,
+)
+
+log = logging.getLogger(__name__)
 
 BASE_URL = "https://api.hostex.io/v3"
 #: Las únicas operaciones permitidas. `listings/calendar` es una consulta que usa POST.
@@ -190,7 +199,9 @@ class HostexAdapter:
             return PlanRequired("El plan de Hostex está vencido o no incluye la API" + tail)
         if code == 429:
             return RateLimited("Hostex está limitando las consultas" + tail)
-        return ChannelError("Hostex no pudo responder la consulta" + tail)
+        if code in _RETRY:
+            return ChannelError("Hostex no pudo responder la consulta" + tail)
+        return RequestRejected("Hostex rechazó la consulta" + tail)
 
     async def _pause(self, seconds: float) -> None:
         if self.retry_base_delay:
@@ -226,6 +237,8 @@ class HostexAdapter:
                 payload = data.get("data")
                 return payload if isinstance(payload, dict) else {}
             last = self._error(code, data.get("request_id"))
+            # Para poder diagnosticar: operación, código y referencia. Nunca la respuesta.
+            log.warning("hostex: %s %s: %s", method, path, last)
             if code == 429 and resp.headers.get("X-RateLimit-Scope") != "endpoint_error":
                 after = _float(resp.headers.get("Retry-After"))
                 wait = max(wait, after or 0.0)

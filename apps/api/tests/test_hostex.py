@@ -16,7 +16,7 @@ import pytest_asyncio
 from sqlalchemy import select
 
 from app.channels.base import ChannelManager
-from app.channels.errors import AuthError, ChannelError, PlanRequired, RateLimited
+from app.channels.errors import AuthError, ChannelError, PlanRequired, RateLimited, RequestRejected
 from app.channels.hostex import HostexAdapter, reference_listing
 from app.channels.hostex_demo import demo_client
 from app.core.context import RequestContext, require_ctx
@@ -66,10 +66,12 @@ def stay(code, status="accepted", **kw):
 
 
 @pytest.mark.parametrize(("code", "error", "calls"), [
-    (401, AuthError, 1), (420, PlanRequired, 1), (400, ChannelError, 1), (404, ChannelError, 1),
-    (422, ChannelError, 1), (501, ChannelError, 1), (500, ChannelError, 3), (429, RateLimited, 3),
+    (401, AuthError, 1), (420, PlanRequired, 1), (400, RequestRejected, 1), (403, RequestRejected, 1),
+    (404, RequestRejected, 1), (422, RequestRejected, 1), (501, RequestRejected, 1), (500, ChannelError, 3), (429, RateLimited, 3),
 ])
-async def test_los_errores_llegan_con_http_200_y_solo_se_reintenta_lo_que_sirve(code, error, calls):
+async def test_los_errores_llegan_con_http_200_y_solo_se_reintenta_lo_que_sirve(
+    code, error, calls, caplog
+):
     seen = []
 
     def handler(request):
@@ -79,7 +81,10 @@ async def test_los_errores_llegan_con_http_200_y_solo_se_reintenta_lo_que_sirve(
     with pytest.raises(error) as exc:
         await cm(handler).get_properties()
     assert type(exc.value) is error and seen == [TOKEN] * calls
-    assert TOKEN not in str(exc.value) and "example.com" not in str(exc.value)
+    # Lo suficiente para diagnosticar, sin la clave ni la respuesta.
+    for text in (str(exc.value), caplog.text):
+        assert str(code) in text and "RT9" in text
+        assert TOKEN not in text and "example.com" not in text
 
 
 async def test_limite_largo_o_por_errores_no_espera():
@@ -249,6 +254,34 @@ async def test_resumen_sin_datos_de_huespedes_y_con_avisos():
     assert two["flags"] == ["no_listings", "room_type"] and two["currency"] is None
 
 
+async def test_una_consulta_que_falla_no_tumba_las_demas():
+    def handler(request):
+        path = request.url.path
+        if path.endswith("/properties"):
+            return ok(properties=[prop()], total=1)
+        if path.endswith("/reservations"):
+            return ok(reservations=[{**stay("a"), "rates": "otra cosa"}])
+        if path.endswith("/availabilities"):
+            return ok(properties=[{"id": 7, "availabilities": [
+                {"date": TODAY.isoformat(), "available": True}]}])
+        return fail(400)
+
+    r = await hostex_service.check(cm(handler))
+    assert {u["part"]: u["detail"] for u in r["unread"]} == {
+        "channels": "Hostex rechazó la consulta (código 400, ref. RT9)",
+        "room_types": "Hostex rechazó la consulta (código 400, ref. RT9)",
+        "prices": "Hostex rechazó la consulta (código 400, ref. RT9)",
+        "bookings": "respuesta con una forma inesperada"}
+    assert r["channels"] is None and r["properties"][0]["bookings"] is None
+    assert r["properties"][0]["free_nights"] == 1 and "no_prices" not in r["properties"][0]["flags"]
+
+    def expired(request):
+        return ok(properties=[prop()], total=1) if request.url.path.endswith("/properties") else fail(420)
+
+    with pytest.raises(PlanRequired):  # esto afecta a todo: se detiene
+        await hostex_service.check(cm(expired))
+
+
 @pytest_asyncio.fixture
 async def client(session, monkeypatch):
     import app.api.routes.connection as routes
@@ -311,6 +344,9 @@ async def test_en_pruebas_usa_datos_de_ejemplo_y_no_guarda_la_clave(client, monk
     assert (b["upcoming"], b["past"], b["cancelled"], b["with_amount"]) == (2, 1, 1, 3)
     assert r.json()["properties"][0]["flags"] == []
     assert (await client.get("/connection/hostex")).json() == {"sandbox": True, "has_token": False}
+    kept = await client.put("/settings/secrets/hostex_access_token", json={"value": "una-clave-real"})
+    assert kept.status_code == 409
+    assert (await client.get("/connection/hostex")).json()["has_token"] is False
     for token, word in (("vencida", "rechazó"), ("sin-plan", "plan")):
         bad = await client.post("/connection/hostex/check", json={"token": token})
         assert bad.status_code == 422 and word in bad.json()["detail"]
