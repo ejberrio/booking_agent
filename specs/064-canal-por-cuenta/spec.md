@@ -42,3 +42,5 @@ filas. El valor del enum no se puede quitar al revertir (límite de PostgreSQL);
 - Qué hacer si los anuncios de una propiedad tienen monedas distintas: hoy no se escribe en ninguno.
 - Reconocer reservas ya importadas: `Booking.external_ref` todavía no distingue el canal.
 - Mensajes y avisos en tiempo real de Hostex, y la activación.
+- La pantalla de bienvenida (cuenta sin apartamentos) solo ofrece Beds24, y Mensajes supone que el
+  canal los entrega: con Hostex mostraría la bandeja vacía si el adaptador no dice lo contrario.
