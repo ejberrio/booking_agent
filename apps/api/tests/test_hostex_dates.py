@@ -6,8 +6,8 @@ comprueban las reglas de StayLever, no cómo responde Hostex de verdad.
 
 from __future__ import annotations
 
+import ast
 import json
-import re
 from datetime import date, timedelta
 from decimal import Decimal as D
 from pathlib import Path
@@ -127,7 +127,8 @@ def test_solo_la_prueba_con_datos_de_ejemplo_puede_escribir():
     """Quien active Hostex de verdad cambia esta prueba a propósito, no por descuido."""
     root = Path(__file__).resolve().parents[1]
     found = [f.name for folder in ("app", "scripts") for f in (root / folder).rglob("*.py")
-             for call in re.findall(r"HostexAdapter\([^)]*", f.read_text()) if "writes" in call]
+             for node in ast.walk(ast.parse(f.read_text())) if isinstance(node, ast.Call)
+             for kw in node.keywords if kw.arg == "writes"]
     assert found == ["hostex_service.py"]
 
 

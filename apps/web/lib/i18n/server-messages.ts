@@ -356,11 +356,6 @@ const PATTERNS: Pattern[] = [
     en: (m) => `price confirmed; availability for ${m[1]} night(s) was not changed in Hostex`,
     pt: (m) => `preço confirmado; a disponibilidade de ${m[1]} noite(s) não foi alterada no Hostex`,
   },
-  {
-    re: /^(precio confirmado|Hostex recibió .+?|\d+ noche\(s\) tienen .+?|.+? conserva otra regla .+?); (.+)$/,
-    en: (m) => `${trServer(m[1], "en")}; ${trServer(m[2], "en")}`,
-    pt: (m) => `${trServer(m[1], "pt")}; ${trServer(m[2], "pt")}`,
-  },
   { re: /^precio confirmado$/, en: () => "price confirmed", pt: () => "preço confirmado" },
   {
     re: /^Hostex recibió el cierre, pero (\d+) noche\(s\) todavía figuran abiertas: podrían seguir a la venta$/,
@@ -519,6 +514,12 @@ const PATTERNS: Pattern[] = [
     re: /^API (\d+) en (.+)$/,
     en: (m) => `API ${m[1]} at ${m[2]}`,
     pt: (m) => `API ${m[1]} em ${m[2]}`,
+  },
+  // Varios avisos juntos. Al final: los mensajes con su propia traducción van primero.
+  {
+    re: /^(precio confirmado|Hostex recibió .+?|\d+ noche\(s\) tienen .+?|.+? conserva otra regla .+?); (.+)$/,
+    en: (m) => `${trServer(m[1], "en")}; ${trServer(m[2], "en")}`,
+    pt: (m) => `${trServer(m[1], "pt")}; ${trServer(m[2], "pt")}`,
   },
 ];
 

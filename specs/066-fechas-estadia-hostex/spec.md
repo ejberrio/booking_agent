@@ -42,6 +42,9 @@ Además de lo anotado en la 065:
   tramo, y cada llamada relee hasta 15 segundos. Con muchas excepciones se puede agotar el cupo (120
   por minuto) o el tiempo de la petición. `write_dates` y `write_min_stay` ya aceptan todas las noches
   juntas: falta que los servicios las usen así.
+- **La estadía mínima se lee de un anuncio y se escribe en todos.** Si un canal tiene una excepción
+  propia, cambiar el mínimo por defecto la borraría, y si los canales quedan distintos la
+  sincronización no lo nota (igual que con los precios, 065).
 - **Pasar los bloqueos el día del cambio:** enviar de una vez los de StayLever y las noches con reserva
   que Hostex no conozca.
 - **Una reserva que llegue mientras se abre.** Entre la consulta y el envío pasan segundos. Confirmar
