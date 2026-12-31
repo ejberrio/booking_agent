@@ -35,6 +35,8 @@ mentira con cuatro respuestas: todo bien, lo recibe pero no lo muestra, Airbnb l
 dólares. `POST /connection/hostex/demo-price` responde 404 fuera de ese ambiente.
 
 ## Pendiente
+- **La sincronización lee un solo anuncio.** Si otro canal rechazó el precio, no lo notará: solo queda
+  la incidencia del envío. Antes de activar hay que comparar todos los anuncios o reintentar ese canal.
 - **Medir con una cuenta real** (063, «Por medir», puntos 1 y 2): cuánto tarda en verse un precio. La
   espera de 15 segundos es una suposición. Si resulta más larga, la confirmación tendrá que hacerse
   después, no durante la petición: hoy una extensión de precios sin confirmar se deshace en StayLever

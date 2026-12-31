@@ -109,6 +109,11 @@ class Ratio:
     percent: Decimal = _HUNDRED
     readonly: bool = False
 
+    @property
+    def label(self) -> str | None:
+        """Para mostrar: "110", nunca "1.1E+2". None si no la maneja StayLever."""
+        return None if self.readonly else f"{self.percent.normalize():f}"
+
     def apply(self, base: Decimal) -> Decimal:
         return (base * self.percent / _HUNDRED).quantize(_UNIT, ROUND_HALF_UP)
 

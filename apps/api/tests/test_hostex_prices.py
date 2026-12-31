@@ -116,6 +116,7 @@ def test_deshacer_la_proporcion_es_exacto_desde_100():
     for percent in (100, D("100.5"), 107, 110, 115, D("123.45"), 200):
         ratio = Ratio(D(percent))
         assert all(ratio.undo(ratio.apply(D(p))) == p for p in (*range(1, 400), 329_999, 1_234_567))
+    assert Ratio(D("123.450")).label == "123.45"
     low = Ratio(D(50))  # por esto no se escribe si todos están por debajo de 100
     assert low.apply(D(9)) == low.apply(D(10)) and low.undo(low.apply(D(9))) != 9
 
@@ -299,6 +300,9 @@ async def test_demostracion_de_cada_caso(client):
     assert (rows["booking"]["sent"], rows["airbnb"]["sent"]) == ("350000", "385000")
     assert rows["booking"]["status"] == rows["airbnb"]["status"] == "confirmed"
     assert rows["vrbo"]["status"] == "skipped" and rows["vrbo"]["before"] == rows["vrbo"]["after"]
+
+    assert (rows["booking"]["ratio"], rows["airbnb"]["ratio"], rows["vrbo"]["ratio"]) == (
+        "100", "110", None)
 
     slow = (await client.post(URL, json=payload("slow"))).json()
     assert not slow["confirmed"] and not slow["matches"]

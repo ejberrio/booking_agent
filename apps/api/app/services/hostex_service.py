@@ -102,7 +102,7 @@ async def check(cm: HostexAdapter, today: date | None = None) -> dict:
             prices = [v for d in days.values() if (v := price_of(d)) > 0]
             share = ratio_of(x, shares) if shares is not None else None
             rows.append({
-                "ratio": str(share.percent.normalize()) if share and not share.readonly else None,
+                "ratio": share.label if share else None,
                 "readonly": bool(share and share.readonly),
                 "channel": x.channel, "currency": x.currency, "reference": x == ref,
                 "nights": len(days), "priced": len(prices),
@@ -174,7 +174,7 @@ async def demo_prices(price: Decimal, date_from: date, date_to: date, scenario: 
             "read_back": str(read[0].price), "matches": all(r.price == price for r in read),
             "listings": [{
                 "channel": w.listing.channel, "currency": w.listing.currency, "status": w.status,
-                "ratio": None if w.ratio.readonly else str(w.ratio.percent.normalize()),
+                "ratio": w.ratio.label,
                 "before": str(before[w.listing.key]), "after": str(after[w.listing.key]),
                 "sent": str(w.prices[date_from]) if w.prices else None, "detail": w.detail,
             } for w in writes],

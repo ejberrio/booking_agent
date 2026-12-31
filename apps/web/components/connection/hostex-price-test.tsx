@@ -117,9 +117,12 @@ function Result({ r, lang }: { r: HostexDemoPrice; lang: ReturnType<typeof useI1
           </li>
         ))}
       </ul>
-      <p className="text-sm text-muted-foreground">
-        {(r.matches ? t.matches : t.differs)(formatMoney(r.read_back ?? null, "COP", lang))}
-      </p>
+      {/* Con un canal rechazado no se dice «sin diferencias»: la sincronización lee solo el de referencia. */}
+      {!partial && (
+        <p className="text-sm text-muted-foreground">
+          {(r.matches ? t.matches : t.differs)(formatMoney(r.read_back ?? null, "COP", lang))}
+        </p>
+      )}
     </div>
   );
 }
