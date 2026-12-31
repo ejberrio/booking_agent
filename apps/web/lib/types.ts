@@ -765,6 +765,19 @@ export type Beds24Rooms = {
 export type HostexListing = {
   channel: string; currency: string | null; reference: boolean; nights: number; priced: number;
   min_price: string | null; max_price: string | null;
+  // Proporción sobre el precio base, en %. `readonly`: su precio lo controla el canal.
+  ratio: string | null; readonly: boolean;
+};
+// Feature 065: prueba del envío de precios con datos de ejemplo.
+export type HostexScenario = "ok" | "slow" | "partial" | "currency";
+export type HostexDemoPrice = {
+  sent: boolean; detail: string | null; nights: number;
+  confirmed?: boolean; read_back?: string; matches?: boolean;
+  listings: {
+    channel: string; currency: string | null; ratio: string | null; before: string; after: string;
+    sent: string | null; detail: string | null;
+    status: "confirmed" | "pending" | "rejected" | "not_sent" | "skipped";
+  }[];
 };
 export type HostexProperty = {
   id: string; name: string; currency: string | null; listings: HostexListing[]; flags: string[];

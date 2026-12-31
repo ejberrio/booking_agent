@@ -144,6 +144,35 @@ const EXACT: Record<string, Tr> = {
     en: "Beds24 rejected the code (expired or already used?). Generate a new one.",
     pt: "O Beds24 rejeitou o código (expirado ou já usado?). Gere um novo.",
   },
+  // --- envío de precios a Hostex (feature 065) ---
+  "Elige entre 1 y 60 noches, desde hoy en adelante": {
+    en: "Choose between 1 and 60 nights, from today on",
+    pt: "Escolha entre 1 e 60 noites, a partir de hoje",
+  },
+  "la clave de Hostex no permite cambiar precios: activa el permiso de escritura en Hostex": {
+    en: "the Hostex key can't change prices: turn on its write permission in Hostex",
+    pt: "a chave do Hostex não permite alterar preços: ative a permissão de escrita no Hostex",
+  },
+  "Hostex solo acepta precios enteros y mayores que cero": {
+    en: "Hostex only accepts whole prices greater than zero",
+    pt: "O Hostex só aceita preços inteiros e maiores que zero",
+  },
+  "Hostex no admite esas fechas (máximo 3 años hacia adelante)": {
+    en: "Hostex doesn't accept those dates (up to 3 years ahead)",
+    pt: "O Hostex não aceita essas datas (no máximo 3 anos à frente)",
+  },
+  "ningún anuncio de Hostex acepta precios desde StayLever": {
+    en: "no Hostex listing accepts prices from StayLever",
+    pt: "nenhum anúncio do Hostex aceita preços do StayLever",
+  },
+  "los anuncios de Hostex tienen monedas distintas o sin informar: no se envían precios": {
+    en: "the Hostex listings use different or unknown currencies: no prices are sent",
+    pt: "os anúncios do Hostex têm moedas diferentes ou não informadas: nenhum preço é enviado",
+  },
+  "todos los anuncios de Hostex tienen una proporción menor que 100 %: deja uno en 100 % para usarlo de precio base": {
+    en: "every Hostex listing has a ratio below 100%: set one to 100% to use it as the base price",
+    pt: "todos os anúncios do Hostex têm proporção menor que 100%: deixe um em 100% para usá-lo como preço base",
+  },
   // --- Hostex (feature 063) ---
   "respuesta con una forma inesperada": { en: "unexpected response format", pt: "resposta com formato inesperado" },
   "Ambiente de pruebas: no guardes aquí la clave real de Hostex": {
@@ -291,6 +320,21 @@ const PATTERNS: Pattern[] = [
     re: /^Esta cuenta está conectada con (\w+)\.$/,
     en: (m) => `This account is connected with ${m[1]}.`,
     pt: (m) => `Esta conta está conectada com o ${m[1]}.`,
+  },
+  {
+    re: /^precio enviado a (.+), pero no a (.+?): (.*)$/,
+    en: (m) => `price sent to ${m[1]}, but not to ${m[2]}: ${trServer(m[3], "en")}`,
+    pt: (m) => `preço enviado a ${m[1]}, mas não a ${m[2]}: ${trServer(m[3], "pt")}`,
+  },
+  {
+    re: /^Hostex recibió el precio, pero todavía no lo muestra en (.+)$/,
+    en: (m) => `Hostex received the price but doesn't show it yet on ${m[1]}`,
+    pt: (m) => `O Hostex recebeu o preço, mas ainda não o mostra em ${m[1]}`,
+  },
+  {
+    re: /^precio confirmado; la disponibilidad de (\d+) noche\(s\) no se cambió en Hostex$/,
+    en: (m) => `price confirmed; availability for ${m[1]} night(s) was not changed in Hostex`,
+    pt: (m) => `preço confirmado; a disponibilidade de ${m[1]} noite(s) não foi alterada no Hostex`,
   },
   {
     re: /^Hostex (rechazó|no pudo responder) la consulta \((?:código) (\d+)(.*)\)$/,

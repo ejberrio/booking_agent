@@ -3,6 +3,9 @@
 Lee la cuenta de Hostex y resume lo que StayLever recibiría de ella. No guarda reservas ni
 precios, no cambia el Channel Manager de la cuenta y no escribe nada en Hostex. El resumen no
 lleva nombres ni ningún otro dato de huéspedes.
+
+`demo_prices` (feature 065) prueba el envío de precios contra el Hostex de mentira. Es lo único que
+construye el adaptador con permiso de escribir, y solo en el ambiente de pruebas.
 """
 
 from __future__ import annotations
@@ -10,12 +13,25 @@ from __future__ import annotations
 import logging
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.channels.errors import AuthError, ChannelError, PlanRequired, RateLimited
+from app.channels.errors import (
+    AuthError,
+    ChannelError,
+    PlanRequired,
+    RateLimited,
+    RequestRejected,
+)
 from app.channels.factory import HOSTEX_TOKEN
-from app.channels.hostex import HostexAdapter, price_of, reference_listing
+from app.channels.hostex import (
+    CONFIRMED,
+    SKIPPED,
+    HostexAdapter,
+    price_of,
+    reference_listing,
+)
 from app.core.config import settings
 from app.db.tenancy import current_account_id
 from app.services.secret_service import get_secret
@@ -62,6 +78,11 @@ async def check(cm: HostexAdapter, today: date | None = None) -> dict:
     listings = {p.external_id: await cm.listings(p.external_id) for p in props}
     calendars = await part("prices", cm.get_listing_calendars(
         list({x.key: x for xs in listings.values() for x in xs}.values()), today, last), None)
+
+    async def all_ratios() -> dict:
+        return {k: await cm.pricing_ratios(k) for k, own in listings.items() if own}
+
+    ratios = await part("ratios", all_ratios(), {})
     ids = [p.external_id for p in props]
     free = await part("availability", cm.get_availability(ids, today, last), {}) if ids else {}
     booked = await part("bookings", cm.get_bookings(None, today - _HISTORY), None) if ids else []
@@ -72,12 +93,16 @@ async def check(cm: HostexAdapter, today: date | None = None) -> dict:
     out = []
     for p in props:
         own = listings[p.external_id]
-        ref = reference_listing(own)
+        shares = ratios.get(p.external_id)
+        ref = reference_listing(own, shares)
         rows = []
         for x in own:
             days = (calendars or {}).get(x.key, {})
             prices = [v for d in days.values() if (v := price_of(d)) > 0]
+            share = shares.get(x.key) if shares is not None else None
             rows.append({
+                "ratio": share.label if share else None,
+                "readonly": bool(share and share.readonly),
                 "channel": x.channel, "currency": x.currency, "reference": x == ref,
                 "nights": len(days), "priced": len(prices),
                 "min_price": str(min(prices)) if prices else None,
@@ -92,6 +117,8 @@ async def check(cm: HostexAdapter, today: date | None = None) -> dict:
             ("room_type", p.external_id in grouped),
             ("mixed_currency", len(currencies) > 1),
             ("no_currency", any(not x.currency for x in own)),
+            # Distinto de «solo lectura»: puede ser un anuncio que StayLever no supo emparejar.
+            ("no_ratio", shares is not None and any(x.key not in shares for x in own)),
             ("no_prices", calendars is not None and any(r["priced"] < r["nights"] or not r["nights"] for r in rows)),
         ) if on]
         nights = free.get(p.external_id, {})
@@ -114,3 +141,44 @@ async def check(cm: HostexAdapter, today: date | None = None) -> dict:
             {"channel": c, "status": s} for c, s in accounts],
         "properties": out,
     }
+
+
+async def demo_prices(price: Decimal, date_from: date, date_to: date, scenario: str) -> dict:
+    """Envía un precio al Hostex de mentira y cuenta qué quedó en cada anuncio."""
+    if not settings.sandbox:
+        raise RuntimeError("solo en el ambiente de pruebas")
+    from app.channels.hostex_demo import DEMO_TOKEN, demo_client
+
+    client = demo_client(scenario)
+    cm = HostexAdapter(token=DEMO_TOKEN, client=client, retry_base_delay=0, price_writes=True)
+    try:
+        (prop,) = await cm.get_properties()
+        listings = await cm.listings(prop.external_id)
+
+        async def shown() -> dict:
+            days = await cm.get_listing_calendars(listings, date_from, date_to)
+            return {k: price_of(v[date_from]) for k, v in days.items()}
+
+        before = await shown()
+        nights = (date_to - date_from).days + 1
+        base = {date_from + timedelta(days=i): price for i in range(nights)}
+        try:
+            writes = await cm.write_prices(prop.external_id, base)
+        except RequestRejected as exc:
+            return {"sent": False, "detail": str(exc), "nights": nights, "listings": []}
+        after = await shown()
+        read = await cm.get_rates(prop.external_id, date_from, date_to)
+        return {
+            "sent": True, "detail": None, "nights": nights,
+            "confirmed": all(w.status in (CONFIRMED, SKIPPED) for w in writes),
+            # La sincronización compara noche a noche: si no es igual, abre una diferencia.
+            "read_back": str(read[0].price), "matches": all(r.price == price for r in read),
+            "listings": [{
+                "channel": w.listing.channel, "currency": w.listing.currency, "status": w.status,
+                "ratio": w.ratio.label,
+                "before": str(before[w.listing.key]), "after": str(after[w.listing.key]),
+                "sent": str(w.prices[date_from]) if w.prices else None, "detail": w.detail,
+            } for w in writes],
+        }
+    finally:
+        await client.aclose()
