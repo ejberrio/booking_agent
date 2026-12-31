@@ -144,14 +144,34 @@ const EXACT: Record<string, Tr> = {
     en: "Beds24 rejected the code (expired or already used?). Generate a new one.",
     pt: "O Beds24 rejeitou o código (expirado ou já usado?). Gere um novo.",
   },
-  // --- envío de precios a Hostex (feature 065) ---
+  // --- envíos a Hostex (features 065 y 066) ---
   "Elige entre 1 y 60 noches, desde hoy en adelante": {
     en: "Choose between 1 and 60 nights, from today on",
     pt: "Escolha entre 1 e 60 noites, a partir de hoje",
   },
-  "la clave de Hostex no permite cambiar precios: activa el permiso de escritura en Hostex": {
-    en: "the Hostex key can't change prices: turn on its write permission in Hostex",
-    pt: "a chave do Hostex não permite alterar preços: ative a permissão de escrita no Hostex",
+  "la clave de Hostex no permite hacer cambios: activa el permiso de escritura en Hostex": {
+    en: "the Hostex key can't make changes: turn on its write permission in Hostex",
+    pt: "a chave do Hostex não permite fazer alterações: ative a permissão de escrita no Hostex",
+  },
+  "ningún anuncio de Hostex acepta estadía mínima desde StayLever": {
+    en: "no Hostex listing accepts a minimum stay from StayLever",
+    pt: "nenhum anúncio do Hostex aceita estadia mínima do StayLever",
+  },
+  "la estadía mínima debe ser de al menos una noche": {
+    en: "the minimum stay must be at least one night",
+    pt: "a estadia mínima deve ser de pelo menos uma noite",
+  },
+  "Hostex solo permite abrir o cerrar fechas desde hoy": {
+    en: "Hostex only allows opening or closing dates from today on",
+    pt: "O Hostex só permite abrir ou fechar datas a partir de hoje",
+  },
+  "la propiedad no tiene un identificador de Hostex válido": {
+    en: "the property doesn't have a valid Hostex identifier",
+    pt: "a propriedade não tem um identificador válido do Hostex",
+  },
+  "Hostex tiene una reserva con fechas que StayLever no puede leer: no se abre ninguna noche": {
+    en: "Hostex has a booking whose dates StayLever can't read: no night is opened",
+    pt: "O Hostex tem uma reserva com datas que o StayLever não consegue ler: nenhuma noite é aberta",
   },
   "Hostex solo acepta precios enteros y mayores que cero": {
     en: "Hostex only accepts whole prices greater than zero",
@@ -335,6 +355,52 @@ const PATTERNS: Pattern[] = [
     re: /^precio confirmado; la disponibilidad de (\d+) noche\(s\) no se cambió en Hostex$/,
     en: (m) => `price confirmed; availability for ${m[1]} night(s) was not changed in Hostex`,
     pt: (m) => `preço confirmado; a disponibilidade de ${m[1]} noite(s) não foi alterada no Hostex`,
+  },
+  {
+    re: /^(precio confirmado|Hostex recibió .+?|\d+ noche\(s\) tienen .+?|.+? conserva otra regla .+?); (.+)$/,
+    en: (m) => `${trServer(m[1], "en")}; ${trServer(m[2], "en")}`,
+    pt: (m) => `${trServer(m[1], "pt")}; ${trServer(m[2], "pt")}`,
+  },
+  { re: /^precio confirmado$/, en: () => "price confirmed", pt: () => "preço confirmado" },
+  {
+    re: /^Hostex recibió el cierre, pero (\d+) noche\(s\) todavía figuran abiertas: podrían seguir a la venta$/,
+    en: (m) => `Hostex received the closing, but ${m[1]} night(s) still show as open: they could still be on sale`,
+    pt: (m) => `O Hostex recebeu o fechamento, mas ${m[1]} noite(s) ainda aparecem abertas: podem continuar à venda`,
+  },
+  {
+    re: /^(\d+) noche\(s\) tienen una reserva o una solicitud en Hostex y no se abren$/,
+    en: (m) => `${m[1]} night(s) have a booking or a request in Hostex and are not opened`,
+    pt: (m) => `${m[1]} noite(s) têm uma reserva ou solicitação no Hostex e não são abertas`,
+  },
+  {
+    re: /^Hostex recibió la apertura, pero todavía no la muestra en (\d+) noche\(s\)$/,
+    en: (m) => `Hostex received the opening but doesn't show it yet for ${m[1]} night(s)`,
+    pt: (m) => `O Hostex recebeu a abertura, mas ainda não a mostra em ${m[1]} noite(s)`,
+  },
+  {
+    re: /^no se pudieron abrir (\d+) noche\(s\): (.*)$/,
+    en: (m) => `${m[1]} night(s) could not be opened: ${trServer(m[2], "en")}`,
+    pt: (m) => `não foi possível abrir ${m[1]} noite(s): ${trServer(m[2], "pt")}`,
+  },
+  {
+    re: /^estadía mínima enviada a (.+), pero no a (.+?): (.*)$/,
+    en: (m) => `minimum stay sent to ${m[1]}, but not to ${m[2]}: ${trServer(m[3], "en")}`,
+    pt: (m) => `estadia mínima enviada a ${m[1]}, mas não a ${m[2]}: ${trServer(m[3], "pt")}`,
+  },
+  {
+    re: /^Hostex recibió la estadía mínima, pero todavía no la muestra en (.+)$/,
+    en: (m) => `Hostex received the minimum stay but doesn't show it yet on ${m[1]}`,
+    pt: (m) => `O Hostex recebeu a estadia mínima, mas ainda não a mostra em ${m[1]}`,
+  },
+  {
+    re: /^(.+) conserva otra regla que exige más noches: cámbiala en Hostex$/,
+    en: (m) => `${m[1]} keeps another rule that requires more nights: change it in Hostex`,
+    pt: (m) => `${m[1]} mantém outra regra que exige mais noites: altere-a no Hostex`,
+  },
+  {
+    re: /^StayLever no cambia la estadía mínima de (.+)$/,
+    en: (m) => `StayLever doesn't change the minimum stay on ${m[1]}`,
+    pt: (m) => `O StayLever não altera a estadia mínima de ${m[1]}`,
   },
   {
     re: /^Hostex (rechazó|no pudo responder) la consulta \((?:código) (\d+)(.*)\)$/,

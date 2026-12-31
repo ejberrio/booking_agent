@@ -2,7 +2,7 @@
 
 Primera escritura del adaptador de Hostex: los precios. Construida con la documentación pública y
 probada con datos de ejemplo. **Ninguna cuenta la usa**: el adaptador nace en solo lectura
-(`price_writes=False`) y así lo crean la fábrica y la comprobación. Solo la prueba del ambiente de
+(`writes` vacío) y así lo crean la fábrica y la comprobación. Solo la prueba del ambiente de
 pruebas lo construye con permiso; `test_solo_la_prueba_con_datos_de_ejemplo_puede_escribir` y
 `test_ningun_codigo_activa_hostex_todavia` lo vigilan.
 
@@ -26,13 +26,12 @@ pruebas lo construye con permiso; `test_solo_la_prueba_con_datos_de_ejemplo_pued
 7. Una clave sin permiso de escritura tiene su propio aviso; no se marca la conexión como caída.
 
 ## Lo que sigue sin escribirse
-Disponibilidad (`POST /availabilities` cambia todos los canales a la vez), estadía mínima,
-promociones y ajuste por canal. Al extender precios, las noches que no estén abiertas se informan.
+Promociones y ajuste por canal. La estadía mínima y las fechas: `066-fechas-estadia-hostex`.
 
 ## Prueba en el ambiente de pruebas
-**Conexión → Comprobar Hostex → Probar el envío de precios**, para el administrador. Usa un Hostex de
+**Conexión → Comprobar Hostex → Probar los envíos a Hostex → Precio**, para el administrador. Usa un Hostex de
 mentira con cuatro respuestas: todo bien, lo recibe pero no lo muestra, Airbnb lo rechaza y Airbnb en
-dólares. `POST /connection/hostex/demo-price` responde 404 fuera de ese ambiente.
+dólares. `POST /connection/hostex/demo-write` responde 404 fuera de ese ambiente.
 
 ## Pendiente
 - **La sincronización lee un solo anuncio.** Si otro canal rechazó el precio, no lo notará: solo queda
@@ -50,7 +49,7 @@ dólares. `POST /connection/hostex/demo-price` responde 404 fuera de ese ambient
   aunque Hostex la aplique más tarde.
 - Si `pricing_ratios` cambia cuando el anfitrión ajusta la proporción en Hostex sin reenviar precios:
   hasta el siguiente envío, la lectura daría otro precio base y se marcaría como diferencia.
-- Estadía mínima, abrir y cerrar fechas, y otra forma de publicar Ofertas.
+- Otra forma de publicar Ofertas.
 - Reservas ya importadas, mensajes, avisos en tiempo real y la activación (064).
 
 ## Verificación

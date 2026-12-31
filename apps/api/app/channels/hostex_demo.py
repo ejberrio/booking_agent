@@ -4,23 +4,40 @@ Ese ambiente nunca lee nada real, así que el lector de Hostex recibe aquí resp
 con la forma de la documentación. Se prueba el adaptador de verdad; solo cambia el transporte.
 Las claves `vencida` y `sin-plan` simulan los dos rechazos que el anfitrión puede encontrar.
 
-Feature 065: también recibe precios, valida lo que la documentación exige y los muestra al releer.
-Los recuerda solo mientras vive el cliente. `slow`, `partial` y `currency` simulan lo que puede
-salir mal; cuánto tarda el Hostex real no se sabe todavía.
+Features 065 y 066: también recibe precios, estadía mínima y fechas; valida lo que la documentación
+exige y lo muestra al releer. Lo recuerda solo mientras vive el cliente. Los demás casos simulan lo
+que puede salir mal; cuánto tarda el Hostex real no se sabe todavía.
 """
 
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 import httpx
 
 DEMO_TOKEN = "demo"
-SCENARIOS = ("ok", "slow", "partial", "currency")
+#: Qué se puede probar y con qué respuestas de Hostex.
+SCENARIOS = {
+    "price": ("ok", "slow", "partial", "currency"),
+    "min_stay": ("ok", "slow", "partial", "stricter"),
+    "block": ("ok", "slow", "rejected"),
+    "open": ("ok", "booked", "slow"),
+}
 #: (canal, anuncio, proporción sobre el precio base, solo lectura)
 _LISTINGS = (("airbnb", "demo-airbnb", 110, False), ("booking.com", "demo-booking", 100, False),
              ("vrbo", "demo-vrbo", -1, True))
+
+
+@dataclass
+class _State:
+    scenario: str = "ok"
+    prices: dict = field(default_factory=dict)
+    min_stay: dict = field(default_factory=dict)
+    closed: set[date] = field(default_factory=set)
+    booked: date | None = None  # una reserva de una noche, además de las de ejemplo
 
 
 def _fail(code: int) -> httpx.Response:
@@ -36,7 +53,7 @@ def _money(amount: int, currency: str = "COP") -> dict:
     return {"currency": currency, "amount": amount}
 
 
-def _reservations() -> list[dict]:
+def _reservations(state: _State) -> list[dict]:
     today = date.today()
 
     def stay(n: int, channel: str, start: int, nights: int, amount: int, fee: int,
@@ -57,6 +74,8 @@ def _reservations() -> list[dict]:
         stay(3, "booking.com", 20, 2, 700_000, 105_000, "cancelled"),
         stay(4, "airbnb", 25, 2, 690_000, 106_950, "wait_accept"),
         stay(5, "airbnb", -30, 4, 1_360_000, 210_800),
+        *([stay(6, "booking.com", (state.booked - today).days, 1, 350_000, 52_500)]
+          if state.booked else []),
     ]
 
 
@@ -64,22 +83,33 @@ def _base(d: date) -> int:
     return 390_000 if d.weekday() in (4, 5) else 330_000
 
 
-def _save_prices(body: dict, saved: dict, scenario: str) -> httpx.Response:
+def _save(body: dict, items: str, name: str, saved: dict, scenario: str) -> httpx.Response:
     key = (body.get("channel_type"), body.get("listing_id"))
     if key not in {(c, i) for c, i, _, readonly in _LISTINGS if not readonly}:
         return _fail(404)
     if scenario == "partial" and key[0] == "airbnb":
         return _fail(422)
-    for x in body.get("prices") or []:
+    for x in body.get(items) or []:
         a, b = date.fromisoformat(x["start_date"]), date.fromisoformat(x["end_date"])
-        if type(x["price"]) is not int or x["price"] <= 0 or a > b:
+        if type(x[name]) is not int or x[name] <= 0 or a > b:
             return _fail(422)
-        if scenario != "slow":  # `slow`: lo acepta, pero al releer sigue el precio anterior
-            saved.update({(*key, a + timedelta(days=i)): x["price"] for i in range((b - a).days + 1)})
+        if scenario != "slow":  # `slow`: lo acepta, pero al releer sigue el valor anterior
+            saved.update({(*key, a + timedelta(days=i)): x[name] for i in range((b - a).days + 1)})
     return _ok()
 
 
-def _handler(request: httpx.Request, saved: dict, scenario: str) -> httpx.Response:
+def _save_dates(body: dict, state: _State) -> httpx.Response:
+    days = {date.fromisoformat(d) for d in body.get("dates") or []}
+    if state.scenario == "rejected" or body.get("property_ids") != [1001] or not days \
+            or min(days) < date.today() or type(body.get("available")) is not bool:
+        return _fail(422)
+    if state.scenario != "slow":
+        state.closed = state.closed - days if body["available"] else state.closed | days
+    return _ok()
+
+
+def _handler(request: httpx.Request, state: _State) -> httpx.Response:
+    scenario = state.scenario
     token = request.headers.get("Hostex-Access-Token", "").lower()
     if token in ("vencida", "sin-plan"):
         return _fail(401 if token == "vencida" else 420)
@@ -95,7 +125,10 @@ def _handler(request: httpx.Request, saved: dict, scenario: str) -> httpx.Respon
         return _ok(channels=[{"channel_type": c, "listing_id": i, "ratio": ratio, "readonly": ro}
                              for c, i, ratio, ro in _LISTINGS])
     if path == "listings/prices":
-        return _save_prices(json.loads(request.content), saved, scenario)
+        return _save(json.loads(request.content), "prices", "price", state.prices, scenario)
+    if path == "listings/restrictions":
+        return _save(json.loads(request.content), "restrictions", "min_stay_on_arrival",
+                     state.min_stay, scenario)
     if path == "channel_accounts":
         return _ok(total=3, channel_accounts=[
             {"id": 1, "channel_type": "airbnb", "auth_status": "active"},
@@ -105,10 +138,13 @@ def _handler(request: httpx.Request, saved: dict, scenario: str) -> httpx.Respon
     if path == "room_types":
         return _ok(total=0, room_types=[])
     if path == "reservations":
-        return _ok(reservations=_reservations())
+        since = request.url.params.get("start_check_out_date", "")
+        return _ok(reservations=[r for r in _reservations(state) if r["check_out_date"] >= since])
+    if path == "availabilities" and request.method == "POST":
+        return _save_dates(json.loads(request.content), state)
     if path == "availabilities":
-        busy = {date.fromisoformat(r["check_in_date"]) + timedelta(days=i)
-                for r in _reservations() if r["status"] == "accepted" for i in range(4)
+        busy = state.closed | {date.fromisoformat(r["check_in_date"]) + timedelta(days=i)
+                for r in _reservations(state) if r["status"] == "accepted" for i in range(4)
                 if date.fromisoformat(r["check_in_date"]) + timedelta(days=i)
                 < date.fromisoformat(r["check_out_date"])}
         a = date.fromisoformat(request.url.params["start_date"])
@@ -124,19 +160,27 @@ def _handler(request: httpx.Request, saved: dict, scenario: str) -> httpx.Respon
 
         def price(x: dict, d: date) -> int:
             key = (x["channel_type"], x["listing_id"])
-            return saved.get((*key, d), _base(d) * ratios[key] // 100)
+            return state.prices.get((*key, d), _base(d) * ratios[key] // 100)
+
+        def rules(x: dict, d: date) -> dict:
+            key = (x["channel_type"], x["listing_id"], d)
+            out = {"min_stay_on_arrival": state.min_stay.get(key, 2 if d.weekday() in (4, 5) else 1)}
+            if scenario == "stricter" and key[0] == "booking.com":
+                out["min_stay_through"] = 30
+            return out
 
         return _ok(listings=[{
             **x, "calendar": [{
                 "date": d.isoformat(), "inventory": 1,
                 "price": price(x, d),
-                "restrictions": {"min_stay_on_arrival": 2 if d.weekday() in (4, 5) else 1},
+                "restrictions": rules(x, d),
             } for d in days],
         } for x in body["listings"]])
     return _fail(404)
 
 
-def demo_client(scenario: str = "ok") -> httpx.AsyncClient:
-    saved: dict = {}
+def demo_client(scenario: str = "ok", closed: Iterable[date] = (),
+                booked: date | None = None) -> httpx.AsyncClient:
+    state = _State(scenario=scenario, closed=set(closed), booked=booked)
     return httpx.AsyncClient(
-        transport=httpx.MockTransport(lambda request: _handler(request, saved, scenario)))
+        transport=httpx.MockTransport(lambda request: _handler(request, state)))

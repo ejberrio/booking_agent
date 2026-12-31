@@ -768,16 +768,24 @@ export type HostexListing = {
   // Proporción sobre el precio base, en %. `readonly`: su precio lo controla el canal.
   ratio: string | null; readonly: boolean;
 };
-// Feature 065: prueba del envío de precios con datos de ejemplo.
-export type HostexScenario = "ok" | "slow" | "partial" | "currency";
-export type HostexDemoPrice = {
-  sent: boolean; detail: string | null; nights: number;
-  confirmed?: boolean; read_back?: string; matches?: boolean;
+// Features 065 y 066: prueba de los envíos con datos de ejemplo.
+export type HostexAction = "price" | "min_stay" | "block" | "open";
+export type HostexScenario = "ok" | "slow" | "partial" | "currency" | "stricter" | "rejected" | "booked";
+export type HostexWriteStatus =
+  | "confirmed" | "pending" | "rejected" | "not_sent" | "skipped" | "stricter" | "occupied";
+export type HostexDemoWriteInput = {
+  action: HostexAction; scenario: HostexScenario; date_from: string; date_to: string;
+  price?: number; nights?: number;
+};
+export type HostexDemoDay = { date: string; before: boolean; after: boolean; status: HostexWriteStatus };
+export type HostexDemoWrite = {
+  action: HostexAction; sent: boolean; confirmed: boolean; detail: string | null; nights: number;
+  read_back: string | null; matches: boolean | null;
   listings: {
     channel: string; currency: string | null; ratio: string | null; before: string; after: string;
-    sent: string | null; detail: string | null;
-    status: "confirmed" | "pending" | "rejected" | "not_sent" | "skipped";
+    sent: string | null; detail: string | null; status: HostexWriteStatus;
   }[];
+  days: HostexDemoDay[];
 };
 export type HostexProperty = {
   id: string; name: string; currency: string | null; listings: HostexListing[]; flags: string[];

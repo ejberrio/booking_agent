@@ -1,4 +1,4 @@
-"""Feature 065: envío de precios a Hostex.
+"""Feature 065: envío de precios a Hostex. La estadía mínima y las fechas: `test_hostex_dates.py`.
 
 El Hostex de estas pruebas está hecho con la documentación pública. Comprueban las reglas de
 StayLever; no son evidencia de cuánto tarda Hostex ni de cómo responde de verdad.
@@ -7,10 +7,8 @@ StayLever; no son evidencia de cuánto tarda Hostex ni de cómo responde de verd
 from __future__ import annotations
 
 import json
-import re
 from datetime import date, timedelta
 from decimal import Decimal as D
-from pathlib import Path
 
 import httpx
 import pytest
@@ -18,8 +16,8 @@ import pytest_asyncio
 from sqlalchemy import select
 
 from app.channels.base import CalendarEntry
-from app.channels.errors import ChannelError, RequestRejected
-from app.channels.hostex import HostexAdapter, Ratio
+from app.channels.errors import RequestRejected
+from app.channels.hostex import PRICES, HostexAdapter, Ratio
 from app.core.context import RequestContext, require_ctx
 from app.db.session import get_session
 from app.main import app
@@ -68,7 +66,7 @@ class Hostex:
         return {"reservations": []}
 
     def availabilities(self, request):
-        assert request.method == "GET", "abrir o cerrar fechas no es de esta entrega"
+        assert request.method == "GET", "el permiso de precios no alcanza para abrir o cerrar fechas"
         a, b = (date.fromisoformat(request.url.params[k]) for k in ("start_date", "end_date"))
         return {"properties": [{"id": 7, "availabilities": [
             {"date": (a + timedelta(days=i)).isoformat(), "available": self.available}
@@ -105,7 +103,7 @@ CHILD = ("airbnb", "A-plan", "COP", -1, True)
 
 
 def cm(hx: Hostex, **kw) -> HostexAdapter:
-    return HostexAdapter(token="x", retry_base_delay=0, price_writes=True, **kw,
+    return HostexAdapter(token="x", retry_base_delay=0, writes=(PRICES,), **kw,
                          client=httpx.AsyncClient(transport=httpx.MockTransport(hx)))
 
 
@@ -249,7 +247,7 @@ async def test_ante_la_duda_no_envia_nada(listings, price, when, why):
 # --- lo que sigue sin escribirse ---
 
 
-async def test_no_abre_fechas_y_avisa_cuantas_faltan():
+async def test_solo_con_permiso_de_precios_no_abre_fechas_y_avisa_cuantas_faltan():
     entries = [CalendarEntry(day(0), day(2), D(300_000), 1)]
     hx = Hostex([BOOKING], available=False)
     res = await cm(hx).set_calendar_entries("7", entries)
@@ -257,27 +255,6 @@ async def test_no_abre_fechas_y_avisa_cuantas_faltan():
     assert ("POST", "availabilities") not in hx.calls
     ready = await cm(Hostex([BOOKING])).set_calendar_entries("7", entries)
     assert ready.verified and not ready.unconfirmed and ready.detail is None
-
-
-async def test_con_permiso_solo_se_escriben_precios():
-    hx = Hostex([BOOKING])
-    a = cm(hx)
-    for method, path in (("POST", "availabilities"), ("POST", "listings/restrictions"),
-                         ("POST", "listings/inventories"), ("POST", "reservations")):
-        with pytest.raises(ChannelError, match="solo lectura"):
-            await a._request(method, path)
-    for res in (await a.set_availability_range("7", A, A, 1), await a.set_min_stay_range("7", A, A, 2),
-                await a.set_channel_price_adjustment("7", "airbnb", D("1.1"))):
-        assert not res.ok and "no escribe" in res.detail
-    assert hx.calls == []
-
-
-def test_solo_la_prueba_con_datos_de_ejemplo_puede_escribir():
-    """Quien active Hostex de verdad cambia esta prueba a propósito, no por descuido."""
-    root = Path(__file__).resolve().parents[1]
-    found = [f.name for folder in ("app", "scripts") for f in (root / folder).rglob("*.py")
-             for _ in re.findall(r"price_writes\s*=\s*True(?!`)", f.read_text())]
-    assert found == ["hostex_service.py"]
 
 
 # --- la prueba del ambiente de pruebas ---
@@ -298,11 +275,11 @@ async def client(session, monkeypatch):
     app.dependency_overrides.clear()
 
 
-URL = "/connection/hostex/demo-price"
+URL = "/connection/hostex/demo-write"
 
 
 def payload(scenario="ok", **kw):
-    return {"price": 350000, "date_from": A.isoformat(), "date_to": day(2).isoformat(),
+    return {"action": "price", "price": 350000, "date_from": A.isoformat(), "date_to": day(2).isoformat(),
             "scenario": scenario, **kw}
 
 
