@@ -30,7 +30,6 @@ from app.channels.hostex import (
     SKIPPED,
     HostexAdapter,
     price_of,
-    ratio_of,
     reference_listing,
 )
 from app.core.config import settings
@@ -100,7 +99,7 @@ async def check(cm: HostexAdapter, today: date | None = None) -> dict:
         for x in own:
             days = (calendars or {}).get(x.key, {})
             prices = [v for d in days.values() if (v := price_of(d)) > 0]
-            share = ratio_of(x, shares) if shares is not None else None
+            share = shares.get(x.key) if shares is not None else None
             rows.append({
                 "ratio": share.label if share else None,
                 "readonly": bool(share and share.readonly),
@@ -118,6 +117,8 @@ async def check(cm: HostexAdapter, today: date | None = None) -> dict:
             ("room_type", p.external_id in grouped),
             ("mixed_currency", len(currencies) > 1),
             ("no_currency", any(not x.currency for x in own)),
+            # Distinto de «solo lectura»: puede ser un anuncio que StayLever no supo emparejar.
+            ("no_ratio", shares is not None and any(x.key not in shares for x in own)),
             ("no_prices", calendars is not None and any(r["priced"] < r["nights"] or not r["nights"] for r in rows)),
         ) if on]
         nights = free.get(p.external_id, {})

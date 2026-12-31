@@ -27,7 +27,7 @@ from app.models.calendar import Rate
 from app.models.enums import SyncIssueKind
 from app.models.property import UnitType
 from app.models.sync import SyncIssue
-from app.services import sync_service
+from app.services import hostex_service, sync_service
 
 pytestmark = pytest.mark.anyio
 A = date.today() + timedelta(days=10)
@@ -139,6 +139,20 @@ async def test_lo_publicado_no_abre_diferencias_en_la_siguiente_sincronizacion(s
     run = await sync_service.import_remote(session, cm(hx), A, day(3))
     assert (run.issue_count, run.created_count, run.updated_count) == (0, 0, 0)
     assert "A-plan" not in {b["listing_id"] for b in hx.sent}
+
+
+async def test_la_comprobacion_distingue_solo_lectura_de_proporcion_sin_informar():
+    async def first(listings):
+        hx = Hostex(listings)
+        hx.channel_accounts = lambda _: {"channel_accounts": [], "total": 0}
+        hx.room_types = lambda _: {"room_types": [], "total": 0}
+        (p,) = (await hostex_service.check(cm(hx)))["properties"]
+        return p["listings"][0], "no_ratio" in p["flags"]
+
+    row, flag = await first([CHILD, BOOKING])
+    assert (row["readonly"], row["ratio"], flag) == (True, None, False)
+    row, flag = await first([("airbnb", "A", "COP", None, False), BOOKING])
+    assert (row["readonly"], row["ratio"], flag) == (False, None, True)
 
 
 async def test_un_envio_por_anuncio_con_tramos_y_el_de_referencia_primero():
