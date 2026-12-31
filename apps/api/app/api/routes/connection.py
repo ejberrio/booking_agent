@@ -5,6 +5,9 @@ importar (reutiliza `POST /sync/import`). El token nunca sale del servidor ni va
 """
 
 import logging
+from datetime import date
+from decimal import Decimal
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -230,6 +233,25 @@ async def link_manual(req: LinkIn, session: AsyncSession = Depends(get_session),
 async def hostex_status(session: AsyncSession = Depends(get_session)):
     token = secret_service.get_secret(hostex_service.SECRET, current_account_id(session))
     return {"sandbox": settings.sandbox, "has_token": bool(token)}
+
+
+class HostexDemoPriceIn(BaseModel):
+    price: Decimal = Field(gt=0, le=100_000_000)
+    date_from: date
+    date_to: date
+    scenario: Literal["ok", "slow", "partial", "currency"] = "ok"
+
+
+@router.post("/hostex/demo-price", dependencies=[Depends(require_platform_admin)])
+async def hostex_demo_price(req: HostexDemoPriceIn):
+    """Feature 065: probar el envío de precios con datos de ejemplo. Fuera del ambiente de pruebas
+    no existe: StayLever todavía no escribe en Hostex."""
+    if not settings.sandbox:
+        raise HTTPException(status_code=404, detail="Not Found")
+    if req.date_from < date.today() or not 0 <= (req.date_to - req.date_from).days < 60:
+        raise HTTPException(
+            status_code=422, detail="Elige entre 1 y 60 noches, desde hoy en adelante")
+    return await hostex_service.demo_prices(req.price, req.date_from, req.date_to, req.scenario)
 
 
 class HostexCheckIn(BaseModel):

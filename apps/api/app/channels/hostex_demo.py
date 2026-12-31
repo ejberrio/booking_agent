@@ -3,6 +3,10 @@
 Ese ambiente nunca lee nada real, así que el lector de Hostex recibe aquí respuestas inventadas
 con la forma de la documentación. Se prueba el adaptador de verdad; solo cambia el transporte.
 Las claves `vencida` y `sin-plan` simulan los dos rechazos que el anfitrión puede encontrar.
+
+Feature 065: también recibe precios, valida lo que la documentación exige y los muestra al releer.
+Los recuerda solo mientras vive el cliente. `slow`, `partial` y `currency` simulan lo que puede
+salir mal; cuánto tarda el Hostex real no se sabe todavía.
 """
 
 from __future__ import annotations
@@ -13,6 +17,14 @@ from datetime import date, timedelta
 import httpx
 
 DEMO_TOKEN = "demo"
+SCENARIOS = ("ok", "slow", "partial", "currency")
+#: (canal, anuncio, proporción sobre el precio base, solo lectura)
+_LISTINGS = (("airbnb", "demo-airbnb", 110, False), ("booking.com", "demo-booking", 100, False),
+             ("vrbo", "demo-vrbo", -1, True))
+
+
+def _fail(code: int) -> httpx.Response:
+    return httpx.Response(200, json={"request_id": "DEMO", "error_code": code, "error_msg": "demo"})
 
 
 def _ok(**data) -> httpx.Response:
@@ -48,25 +60,47 @@ def _reservations() -> list[dict]:
     ]
 
 
-def _handler(request: httpx.Request) -> httpx.Response:
+def _base(d: date) -> int:
+    return 390_000 if d.weekday() in (4, 5) else 330_000
+
+
+def _save_prices(body: dict, saved: dict, scenario: str) -> httpx.Response:
+    key = (body.get("channel_type"), body.get("listing_id"))
+    if key not in {(c, i) for c, i, _, readonly in _LISTINGS if not readonly}:
+        return _fail(404)
+    if scenario == "partial" and key[0] == "airbnb":
+        return _fail(422)
+    for x in body.get("prices") or []:
+        a, b = date.fromisoformat(x["start_date"]), date.fromisoformat(x["end_date"])
+        if type(x["price"]) is not int or x["price"] <= 0 or a > b:
+            return _fail(422)
+        if scenario != "slow":  # `slow`: lo acepta, pero al releer sigue el precio anterior
+            saved.update({(*key, a + timedelta(days=i)): x["price"] for i in range((b - a).days + 1)})
+    return _ok()
+
+
+def _handler(request: httpx.Request, saved: dict, scenario: str) -> httpx.Response:
     token = request.headers.get("Hostex-Access-Token", "").lower()
     if token in ("vencida", "sin-plan"):
-        code = 401 if token == "vencida" else 420
-        return httpx.Response(200, json={"request_id": "DEMO", "error_code": code,
-                                         "error_msg": "demo"})
+        return _fail(401 if token == "vencida" else 420)
     path = request.url.path.rsplit("/v3/", 1)[-1]
     if path == "properties":
         return _ok(total=1, properties=[{
             "id": 1001, "title": "Apartamento de ejemplo", "address": "Sabaneta, Antioquia",
-            "channels": [
-                {"channel_type": "airbnb", "listing_id": "demo-airbnb", "currency": "COP"},
-                {"channel_type": "booking.com", "listing_id": "demo-booking", "currency": "COP"},
-            ],
+            "channels": [{"channel_type": c, "listing_id": i,
+                          "currency": "USD" if scenario == "currency" and c == "airbnb" else "COP"}
+                         for c, i, _, _ in _LISTINGS],
         }])
+    if path == "pricing_ratios":
+        return _ok(channels=[{"channel_type": c, "listing_id": i, "ratio": ratio, "readonly": ro}
+                             for c, i, ratio, ro in _LISTINGS])
+    if path == "listings/prices":
+        return _save_prices(json.loads(request.content), saved, scenario)
     if path == "channel_accounts":
-        return _ok(total=2, channel_accounts=[
+        return _ok(total=3, channel_accounts=[
             {"id": 1, "channel_type": "airbnb", "auth_status": "active"},
             {"id": 2, "channel_type": "booking.com", "auth_status": "active"},
+            {"id": 3, "channel_type": "vrbo", "auth_status": "active"},
         ])
     if path == "room_types":
         return _ok(total=0, room_types=[])
@@ -86,16 +120,23 @@ def _handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         a, b = date.fromisoformat(body["start_date"]), date.fromisoformat(body["end_date"])
         days = [a + timedelta(days=i) for i in range((b - a).days + 1)]
+        ratios = {(c, i): max(ratio, 100) for c, i, ratio, _ in _LISTINGS}
+
+        def price(x: dict, d: date) -> int:
+            key = (x["channel_type"], x["listing_id"])
+            return saved.get((*key, d), _base(d) * ratios[key] // 100)
+
         return _ok(listings=[{
             **x, "calendar": [{
                 "date": d.isoformat(), "inventory": 1,
-                "price": (390_000 if d.weekday() in (4, 5) else 330_000)
-                + (20_000 if x["channel_type"] == "airbnb" else 0),
+                "price": price(x, d),
                 "restrictions": {"min_stay_on_arrival": 2 if d.weekday() in (4, 5) else 1},
             } for d in days],
         } for x in body["listings"]])
-    return httpx.Response(200, json={"request_id": "DEMO", "error_code": 404, "error_msg": "demo"})
+    return _fail(404)
 
 
-def demo_client() -> httpx.AsyncClient:
-    return httpx.AsyncClient(transport=httpx.MockTransport(_handler))
+def demo_client(scenario: str = "ok") -> httpx.AsyncClient:
+    saved: dict = {}
+    return httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda request: _handler(request, saved, scenario)))

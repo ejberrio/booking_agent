@@ -38,7 +38,7 @@ Migración `a1c3e5f7b9d2`: valor `hostex` en el enum y dos columnas que aceptan 
 filas. El valor del enum no se puede quitar al revertir (límite de PostgreSQL); no estorba.
 
 ## Pendiente (063, entregas 2 y 3)
-- Escrituras en Hostex, confirmación asíncrona, ida y vuelta de precios y anuncios `readonly`.
+- Escrituras en Hostex: los precios están en `065-precios-hostex`, sin activar. Falta el resto.
 - Qué hacer si los anuncios de una propiedad tienen monedas distintas: hoy no se escribe en ninguno.
 - Reconocer reservas ya importadas: `Booking.external_ref` todavía no distingue el canal.
 - Mensajes y avisos en tiempo real de Hostex, y la activación.

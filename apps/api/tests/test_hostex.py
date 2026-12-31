@@ -105,7 +105,9 @@ async def test_se_recupera_de_una_falla_pasajera_y_de_una_respuesta_que_no_es_js
     assert [p.external_id for p in await cm(lambda r: replies.pop(0)).get_properties()] == ["7"]
 
 
-async def test_ninguna_escritura_sale_hacia_hostex():
+async def test_sin_permiso_ninguna_escritura_sale_hacia_hostex():
+    """Como lo construyen la fábrica y la comprobación. Con permiso: `test_hostex_prices.py`."""
+
     def handler(request):  # pragma: no cover — no debe llamarse
         raise AssertionError("salió una petición")
 
@@ -151,6 +153,8 @@ async def test_la_moneda_y_los_precios_salen_del_mismo_anuncio():
             return ok(properties=[{"id": 7, "availabilities": [
                 {"date": TODAY.isoformat(), "available": True},
                 {"date": (TODAY + timedelta(days=1)).isoformat(), "available": False}]}])
+        if path.endswith("/pricing_ratios"):
+            return ok(channels=[])
         body = json.loads(request.content)
         asked.extend(body["listings"])
         return ok(listings=[{**x, "calendar": [
@@ -271,6 +275,7 @@ async def test_una_consulta_que_falla_no_tumba_las_demas():
         "channels": "Hostex rechazó la consulta (código 400, ref. RT9)",
         "room_types": "Hostex rechazó la consulta (código 400, ref. RT9)",
         "prices": "Hostex rechazó la consulta (código 400, ref. RT9)",
+        "ratios": "Hostex rechazó la consulta (código 400, ref. RT9)",
         "bookings": "respuesta con una forma inesperada"}
     assert r["channels"] is None and r["properties"][0]["bookings"] is None
     assert r["properties"][0]["free_nights"] == 1 and "no_prices" not in r["properties"][0]["flags"]
