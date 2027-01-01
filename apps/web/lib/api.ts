@@ -2,9 +2,9 @@ import { getActiveLang } from "@/lib/i18n/core";
 import { trServer } from "@/lib/i18n/server-messages";
 import type {
   HostFactList,
-  HostexDemoPrice,
+  HostexDemoWrite,
+  HostexDemoWriteInput,
   HostexReport,
-  HostexScenario,
   AreaEvent,
   EventFlagList,
   EventSourceList,
@@ -517,9 +517,9 @@ export const api = {
   hostexStatus: () => req<{ sandbox: boolean; has_token: boolean }>(`/connection/hostex`),
   checkHostex: (token: string | null) =>
     req<HostexReport>(`/connection/hostex/check`, { method: "POST", body: JSON.stringify({ token }) }),
-  // Feature 065: solo existe en el ambiente de pruebas, con un Hostex de ejemplo.
-  hostexDemoPrice: (body: { price: number; date_from: string; date_to: string; scenario: HostexScenario }) =>
-    req<HostexDemoPrice>(`/connection/hostex/demo-price`, { method: "POST", body: JSON.stringify(body) }),
+  // Features 065 y 066: solo existe en el ambiente de pruebas, con un Hostex de ejemplo.
+  hostexDemoWrite: (body: HostexDemoWriteInput) =>
+    req<HostexDemoWrite>(`/connection/hostex/demo-write`, { method: "POST", body: JSON.stringify(body) }),
 
   // Sync
   testConnection: () => req<ConnectionStatus>(`/sync/test`, { method: "POST" }),

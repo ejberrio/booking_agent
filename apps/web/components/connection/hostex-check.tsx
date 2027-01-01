@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { HostexPriceTest } from "@/components/connection/hostex-price-test";
+import { HostexWriteTest } from "@/components/connection/hostex-write-test";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription } from "@/components/ui/card";
@@ -123,7 +123,7 @@ export function HostexCheck() {
           {report.properties.map((p) => <Property key={p.id} p={p} days={report.window_nights} />)}
         </div>
       )}
-      {sandbox && <HostexPriceTest />}
+      {sandbox && <HostexWriteTest />}
     </Card>
   );
 }

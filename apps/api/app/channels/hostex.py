@@ -1,10 +1,10 @@
-"""Adaptador de Hostex (Open API v3): lee, y escribe SOLO precios si se le permite (ADR 0009).
+"""Adaptador de Hostex (Open API v3): lee, y escribe SOLO lo que se le permita (ADR 0009).
 
 Escrito a partir de la documentación pública; lo que solo se puede saber con una cuenta real
 está anotado en `specs/063-conexion-hostex/spec.md`. Por eso nace en solo lectura: `_request`
 rechaza cualquier operación que no esté en `_READS`, así que ni un error de programación podría
-cambiar algo en Hostex. Con `price_writes=True` (feature 065) se suma `_WRITES`, que solo tiene
-los precios; hoy lo usa únicamente la prueba con datos de ejemplo del ambiente de pruebas.
+cambiar algo en Hostex. `writes` suma permisos uno por uno (`_WRITES`): precios (feature 065),
+estadía mínima y fechas (066). Hoy los usa únicamente la prueba con datos de ejemplo.
 
 Diferencias con Beds24 que resuelve este archivo:
 - Los errores llegan con HTTP 200: manda `error_code`.
@@ -13,7 +13,8 @@ Diferencias con Beds24 que resuelve este archivo:
 - Cada anuncio tiene una proporción sobre el precio base (110 = +10 %), que se configura en Hostex.
   La API no la aplica: aquí se calcula el precio de cada anuncio y se deshace al leer.
 - Una escritura aceptada solo queda en cola: se confirma releyendo cada anuncio.
-- La disponibilidad es de la propiedad y es sí/no.
+- La disponibilidad es de la propiedad y es sí/no: cambia todos los canales a la vez. Al leerla no
+  se distingue un bloqueo de una reserva; por eso, antes de abrir se consultan las reservas.
 - Una propiedad de Hostex es un alojamiento físico: hace de propiedad y de habitación a la vez.
 
 Las reservas de Hostex traen teléfono, correo, documentos y códigos de la puerta. De aquí solo
@@ -25,6 +26,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
@@ -61,11 +63,16 @@ _READS = {
     ("GET", "availabilities"), ("GET", "reservations"), ("POST", "listings/calendar"),
     ("GET", "pricing_ratios"),
 }
-_WRITES = {("POST", "listings/prices")}
+#: Lo que se puede escribir, cada cosa con su propio permiso.
+PRICES, MIN_STAY, DATES = "prices", "min_stay", "dates"
+_WRITES = {PRICES: ("POST", "listings/prices"), MIN_STAY: ("POST", "listings/restrictions"),
+           DATES: ("POST", "availabilities")}
 #: Canales cuyo precio se puede cambiar por la API (`ChannelTypeParam` de la documentación).
 _WRITABLE = {"airbnb", "booking.com", "agoda", "expedia", "vrbo", "trip.com", "booking_site",
              "tujia_intl", "houfy"}
-#: Segundos entre relecturas al confirmar un precio. Es una suposición: cuánto tarda Hostex solo
+#: Canales donde la documentación admite `min_stay_on_arrival`.
+_MIN_STAY = {"airbnb", "booking.com", "agoda", "expedia", "booking_site", "trip.com"}
+#: Segundos entre relecturas al confirmar un cambio. Es una suposición: cuánto tarda Hostex solo
 #: se sabrá midiendo con una cuenta real (063, «Por medir», punto 1).
 CONFIRM_WAITS = (1.0, 2.0, 4.0, 8.0)
 _PAGE = 100
@@ -85,6 +92,9 @@ _PREFERRED = ("booking", "airbnb")
 #: Solo una reserva aceptada (o la que se canceló) es una reserva. Las solicitudes por aceptar o
 #: por pagar entran cuando se confirman; las rechazadas o vencidas nunca lo fueron.
 _STATUS = {"accepted": "confirmed", "cancelled": "cancelled"}
+#: Solo estos estados dejan libre la noche. Una solicitud por aceptar o por pagar (o un estado que
+#: Hostex agregue después) la ocupa: no se abre.
+_RELEASED = {"cancelled", "denied", "timeout"}
 READ_ONLY = "StayLever todavía no escribe en Hostex (conexión de solo lectura)"
 _UNIT = Decimal(1)
 _HUNDRED = Decimal(100)
@@ -125,18 +135,34 @@ class Ratio:
         return (price * _HUNDRED / self.percent).quantize(_UNIT, ROUND_HALF_UP)
 
 
-#: Qué pasó con el precio en cada anuncio.
-CONFIRMED, PENDING, REJECTED, NOT_SENT, SKIPPED = (
-    "confirmed", "pending", "rejected", "not_sent", "skipped")
+#: Qué pasó con el cambio en cada anuncio o en cada noche. STRICTER: el anuncio recibió la estadía
+#: mínima, pero conserva otra regla que exige más noches. OCCUPIED: la noche tiene reserva.
+CONFIRMED, PENDING, REJECTED, NOT_SENT, SKIPPED, STRICTER, OCCUPIED = (
+    "confirmed", "pending", "rejected", "not_sent", "skipped", "stricter", "occupied")
 
 
 @dataclass(frozen=True)
-class PriceWrite:
+class ListingWrite:
+    """Precio o estadía mínima enviados a un anuncio, noche por noche."""
+
     listing: HostexListing
     ratio: Ratio
     status: str
-    prices: dict[date, Decimal]
+    values: dict[date, Decimal]
     detail: str | None = None
+
+
+@dataclass(frozen=True)
+class DatesWrite:
+    """Abrir (True) o cerrar (False) noches de la propiedad."""
+
+    wanted: dict[date, bool]
+    status: dict[date, str]
+    detail: str | None = None
+
+    def count(self, status: str, is_open: bool | None = None) -> int:
+        return sum(1 for d, s in self.status.items()
+                   if s == status and is_open in (None, self.wanted[d]))
 
 
 def channel_token(channel_type: object) -> str:
@@ -145,7 +171,7 @@ def channel_token(channel_type: object) -> str:
 
 
 def _label(token: str) -> str:
-    return {"booking": "Booking.com", "airbnb": "Airbnb"}.get(token, token)
+    return {"booking": "Booking.com", "airbnb": "Airbnb", "vrbo": "Vrbo"}.get(token, token)
 
 
 def _dec(value: object) -> Decimal | None:
@@ -216,16 +242,22 @@ def writable(x: HostexListing, ratio: Ratio) -> bool:
     return not ratio.readonly and x.channel_type in _WRITABLE
 
 
-def _ranges(prices: dict[date, Decimal]) -> list[dict]:
-    """Noches seguidas con el mismo precio, en un solo tramo."""
+def takes_min_stay(x: HostexListing, ratio: Ratio) -> bool:
+    """`readonly` se documenta solo para el precio, pero son planes que copia el canal: tampoco se
+    toca su estadía mínima mientras no se compruebe con una cuenta real."""
+    return not ratio.readonly and x.channel_type in _MIN_STAY
+
+
+def _ranges(values: dict[date, Decimal], field: str) -> list[dict]:
+    """Noches seguidas con el mismo valor, en un solo tramo."""
     out: list[dict] = []
     last: date | None = None
-    for day in sorted(prices):
-        price = int(prices[day])
-        if out and last == day - timedelta(days=1) and out[-1]["price"] == price:
+    for day in sorted(values):
+        value = int(values[day])
+        if out and last == day - timedelta(days=1) and out[-1][field] == value:
             out[-1]["end_date"] = day.isoformat()
         else:
-            out.append({"start_date": day.isoformat(), "end_date": day.isoformat(), "price": price})
+            out.append({"start_date": day.isoformat(), "end_date": day.isoformat(), field: value})
         last = day
     return out
 
@@ -259,7 +291,7 @@ class HostexAdapter:
         client: httpx.AsyncClient | None = None,
         max_retries: int = 3,
         retry_base_delay: float = 0.5,
-        price_writes: bool = False,
+        writes: Iterable[str] = (),
         confirm_waits: tuple[float, ...] = CONFIRM_WAITS,
     ) -> None:
         self._token = (token or "").strip()
@@ -268,8 +300,8 @@ class HostexAdapter:
         self._client = client or httpx.AsyncClient(timeout=30.0)
         self.max_retries = max_retries
         self.retry_base_delay = retry_base_delay
-        self._allowed = _READS | _WRITES if price_writes else _READS
-        self.price_writes = price_writes
+        self.writes = frozenset(writes)
+        self._allowed = _READS | {_WRITES[w] for w in self.writes}
         self.confirm_waits = confirm_waits
         self._listings: dict[str, list[HostexListing]] = {}
         self._ratios: dict[str, dict[tuple[str, str], Ratio]] = {}
@@ -328,9 +360,9 @@ class HostexAdapter:
                 payload = data.get("data")
                 return payload if isinstance(payload, dict) else {}
             last = self._error(code, data.get("request_id"))
-            if code in (401, 403) and (method, path) in _WRITES:
+            if code in (401, 403) and (method, path) in _WRITES.values():
                 # La clave sirve para leer (ya se leyó con ella): no es una conexión caída.
-                last = RequestRejected("la clave de Hostex no permite cambiar precios: activa el "
+                last = RequestRejected("la clave de Hostex no permite hacer cambios: activa el "
                                        "permiso de escritura en Hostex")
             # Para poder diagnosticar: operación, código y referencia. Nunca la respuesta.
             log.warning("hostex: %s %s: %s", method, path, last)
@@ -473,10 +505,12 @@ class HostexAdapter:
     @staticmethod
     def min_stay_of(day: dict) -> int | None:
         """La más exigente de las dos reglas que Hostex informa para la noche."""
-        r = day.get("restrictions") or {}
-        values = [int(v) for k in ("min_stay_on_arrival", "min_stay_through")
-                  if isinstance(v := r.get(k), (int, float)) and v > 0]
-        return max(values) if values else None
+        return max(HostexAdapter._arrival(day), HostexAdapter._arrival(day, "min_stay_through")) or None
+
+    @staticmethod
+    def _arrival(day: dict, rule: str = "min_stay_on_arrival") -> int:
+        v = (day.get("restrictions") or {}).get(rule)
+        return int(v) if isinstance(v, (int, float)) and v > 0 else 0
 
     async def get_rates(
         self, room_external_id: str, date_from: date, date_to: date
@@ -488,8 +522,13 @@ class HostexAdapter:
         free = (await self.get_availability([room_external_id], date_from, date_to)).get(
             room_external_id, {})
         cal: dict[date, dict] = {}
+        rules: dict[date, dict] = {}
         if ref is not None:
-            cal = (await self.get_listing_calendars([ref], date_from, date_to)).get(ref.key, {})
+            # La estadía mínima se lee de un anuncio que la reciba: casi siempre el mismo.
+            stay = self._min_stay_reference(listings, ratios) or ref
+            seen = await self.get_listing_calendars(
+                [ref] if stay == ref else [ref, stay], date_from, date_to)
+            cal, rules = seen.get(ref.key, {}), seen.get(stay.key, {})
         out = []
         for day in _days(date_from, date_to):
             info = cal.get(day)
@@ -500,9 +539,16 @@ class HostexAdapter:
             out.append(RemoteRate(
                 room_external_id=room_external_id, date=day,
                 price=ratio.undo(price_of(info)), available=int(is_free),
-                min_stay=self.min_stay_of(info),
+                min_stay=self.min_stay_of(rules.get(day) or {}),
             ))
         return out
+
+    @staticmethod
+    def _min_stay_reference(listings: list[HostexListing],
+                            ratios: dict[tuple[str, str], Ratio]) -> HostexListing | None:
+        ref = reference_listing(listings, ratios)
+        able = [x for x in listings if takes_min_stay(x, ratio_of(x, ratios))]
+        return ref if ref in able else able[0] if able else None
 
     async def get_min_stay(
         self, room_external_id: str, date_from: date, date_to: date
@@ -539,31 +585,35 @@ class HostexAdapter:
             )
         return list(out.values())
 
-    # --- precios (feature 065) ---
+    # --- escrituras: precios (feature 065), estadía mínima y fechas (feature 066) ---
+
+    def _check_writable(self, kind: str, days: Iterable[date]) -> None:
+        if kind not in self.writes:
+            raise ChannelError(READ_ONLY)
+        first, last = min(days), max(days)
+        if self._clamp(first, last) != (first, last):
+            raise RequestRejected("Hostex no admite esas fechas (máximo 3 años hacia adelante)")
 
     async def write_prices(self, room_external_id: str,
-                           base: dict[date, Decimal]) -> list[PriceWrite]:
+                           base: dict[date, Decimal]) -> list[ListingWrite]:
         """Lleva el precio base de cada noche a todos los anuncios de la propiedad, cada uno con
         su proporción, y relee para confirmarlo.
 
         Lanza `ChannelError` si se detuvo antes de que Hostex aceptara alguno. Si solo falló una
         parte, el resultado dice qué anuncios recibieron el precio nuevo y cuáles no."""
-        if not self.price_writes:
-            raise ChannelError(READ_ONLY)
         if not base:
             return []
+        self._check_writable(PRICES, base)
         if any(p <= 0 or p != p.to_integral_value() for p in base.values()):
             raise RequestRejected("Hostex solo acepta precios enteros y mayores que cero")
-        if self._clamp(min(base), max(base)) != (min(base), max(base)):
-            raise RequestRejected("Hostex no admite esas fechas (máximo 3 años hacia adelante)")
         listings = await self.listings(room_external_id)
         ratios = await self.pricing_ratios(room_external_id) if listings else {}
-        plan: list[PriceWrite] = []
+        plan: list[ListingWrite] = []
         for x in listings:
             ratio = ratio_of(x, ratios)
             on = writable(x, ratio)
-            plan.append(PriceWrite(x, ratio, NOT_SENT if on else SKIPPED,
-                                   {d: ratio.apply(p) for d, p in base.items()} if on else {}))
+            plan.append(ListingWrite(x, ratio, NOT_SENT if on else SKIPPED,
+                                     {d: ratio.apply(p) for d, p in base.items()} if on else {}))
         todo = [w for w in plan if w.status == NOT_SENT]
         if not todo:
             raise RequestRejected("ningún anuncio de Hostex acepta precios desde StayLever")
@@ -575,14 +625,42 @@ class HostexAdapter:
         if ratio_of(ref, ratios).percent < _HUNDRED:
             raise RequestRejected("todos los anuncios de Hostex tienen una proporción menor que "
                                   "100 %: deja uno en 100 % para usarlo de precio base")
+        return await self._send(PRICES, plan, ref, "prices", "price", price_of)
 
-        done: dict[tuple[str, str], PriceWrite] = {}
-        # El de referencia va primero: si falla, se detiene sin enviar a los demás.
-        for w in sorted(todo, key=lambda w: w.listing != ref):
+    async def write_min_stay(self, room_external_id: str,
+                             nights: dict[date, int]) -> list[ListingWrite]:
+        """Lleva la estadía mínima de cada noche a los anuncios que la admiten. Escribe solo
+        `min_stay_on_arrival`: `min_stay_through` es otra regla, que StayLever no puso. Si un
+        anuncio la tiene y exige más noches, queda como `STRICTER`: el cambio no alcanza."""
+        if not nights:
+            return []
+        self._check_writable(MIN_STAY, nights)
+        if any(n < 1 for n in nights.values()):
+            raise RequestRejected("la estadía mínima debe ser de al menos una noche")
+        listings = await self.listings(room_external_id)
+        ratios = await self.pricing_ratios(room_external_id) if listings else {}
+        plan = []
+        for x in listings:
+            on = takes_min_stay(x, ratio_of(x, ratios))
+            plan.append(ListingWrite(x, ratio_of(x, ratios), NOT_SENT if on else SKIPPED,
+                                     {d: Decimal(n) for d, n in nights.items()} if on else {}))
+        ref = self._min_stay_reference(listings, ratios)
+        if ref is None:
+            raise RequestRejected("ningún anuncio de Hostex acepta estadía mínima desde StayLever")
+        return await self._send(MIN_STAY, plan, ref, "restrictions", "min_stay_on_arrival",
+                                self._arrival, self.min_stay_of)
+
+    async def _send(self, kind: str, plan: list[ListingWrite], ref: HostexListing, key: str,
+                    field: str, read: Callable[[dict], Decimal | int],
+                    effective: Callable[[dict], int | None] | None = None) -> list[ListingWrite]:
+        """Un envío por anuncio y relectura. El de referencia va primero: si falla, se detiene sin
+        enviar a los demás."""
+        done: dict[tuple[str, str], ListingWrite] = {}
+        for w in sorted((w for w in plan if w.status == NOT_SENT), key=lambda w: w.listing != ref):
             try:
-                await self._request("POST", "listings/prices", body={
+                await self._request(*_WRITES[kind], body={
                     "channel_type": w.listing.channel_type, "listing_id": w.listing.listing_id,
-                    "prices": _ranges(w.prices),
+                    key: _ranges(w.values, field),
                 })
             except ChannelError as exc:
                 if not done:
@@ -592,42 +670,144 @@ class HostexAdapter:
                     break  # clave, plan, límite o caída: los demás fallarían igual
             else:
                 done[w.listing.key] = replace(w, status=PENDING)
-        await self._confirm(done)
+        await self._confirm(done, read, effective)
         return [done.get(w.listing.key, w) for w in plan]
 
-    async def _confirm(self, done: dict[tuple[str, str], PriceWrite]) -> None:
-        """Relee los anuncios enviados hasta que muestren el precio o se acabe la espera."""
+    async def _confirm(self, done: dict[tuple[str, str], ListingWrite],
+                       read: Callable[[dict], Decimal | int],
+                       effective: Callable[[dict], int | None] | None) -> None:
+        """Relee los anuncios enviados hasta que muestren el cambio o se acabe la espera."""
         for wait in self.confirm_waits:
             pending = [w for w in done.values() if w.status == PENDING]
             if not pending:
                 return
             await self._pause(wait)
-            nights = [d for w in pending for d in w.prices]
+            nights = [d for w in pending for d in w.values]
             try:
                 seen = await self.get_listing_calendars(
                     [w.listing for w in pending], min(nights), max(nights))
             except ChannelError as exc:
-                log.warning("hostex: no se pudo releer el precio: %s", exc)
+                log.warning("hostex: no se pudo releer el cambio: %s", exc)
                 return  # el envío ya salió: queda sin confirmar, no como error
             for w in pending:
                 days = seen.get(w.listing.key, {})
-                if all(d in days and price_of(days[d]) == p for d, p in w.prices.items()):
-                    done[w.listing.key] = replace(w, status=CONFIRMED)
+                if all(d in days and read(days[d]) == v for d, v in w.values.items()):
+                    more = effective and any((effective(days[d]) or 0) > v
+                                             for d, v in w.values.items())
+                    done[w.listing.key] = replace(w, status=STRICTER if more else CONFIRMED)
+
+    async def _taken(self, property_external_id: str, first: date, last: date) -> set[date]:
+        """Noches entre `first` y `last` con una reserva o una solicitud sin resolver en Hostex."""
+        out: set[date] = set()
+        for r in await self._all("reservations", "reservations", {
+            "property_id": property_external_id, "start_check_out_date": first.isoformat(),
+            "end_check_out_date": (date.today() + _AHEAD).isoformat(),
+        }):
+            if str(r.get("status")) in _RELEASED:
+                continue
+            a, b = _day(r.get("check_in_date")), _day(r.get("check_out_date"))
+            if a is None or b is None:
+                raise RequestRejected("Hostex tiene una reserva con fechas que StayLever no puede "
+                                      "leer: no se abre ninguna noche")
+            out.update(d for d in _days(max(a, first), min(b - timedelta(days=1), last)))
+        return out
+
+    async def write_dates(self, room_external_id: str, wanted: dict[date, bool]) -> DatesWrite:
+        """Abre o cierra noches en todos los canales y relee para confirmarlo.
+
+        Cerrar va primero. Abrir es lo que puede causar una doble reserva: solo se envían las
+        noches sin reserva ni solicitud en Hostex y, si no se pueden consultar, ninguna. Cerrar se
+        envía siempre, aunque ya se lea cerrada: una apertura anterior podría seguir en cola."""
+        if not wanted:
+            return DatesWrite({}, {})
+        self._check_writable(DATES, wanted)
+        if min(wanted) < date.today():
+            raise RequestRejected("Hostex solo permite abrir o cerrar fechas desde hoy")
+        if not room_external_id.isdecimal():
+            raise RequestRejected("la propiedad no tiene un identificador de Hostex válido")
+        to_open = sorted(d for d, on in wanted.items() if on)
+        taken = await self._taken(room_external_id, to_open[0], to_open[-1]) if to_open else set()
+        status = {d: OCCUPIED if on and d in taken else NOT_SENT for d, on in sorted(wanted.items())}
+        detail = None
+        for on in (False, True):
+            days = [d for d, s in status.items() if s == NOT_SENT and wanted[d] is on]
+            if not days:
+                continue
+            try:
+                await self._request(*_WRITES[DATES], body={
+                    "property_ids": [int(room_external_id)], "available": on,
+                    "dates": [d.isoformat() for d in days],
+                })
+            except ChannelError as exc:
+                if PENDING not in status.values():
+                    raise
+                status.update(dict.fromkeys(days, REJECTED))
+                detail = str(exc)
+            else:
+                status.update(dict.fromkeys(days, PENDING))
+        for wait in self.confirm_waits:
+            pending = [d for d, s in status.items() if s == PENDING]
+            if not pending:
+                break
+            await self._pause(wait)
+            try:
+                free = (await self.get_availability(
+                    [room_external_id], min(pending), max(pending))).get(room_external_id, {})
+            except ChannelError as exc:
+                log.warning("hostex: no se pudo releer la disponibilidad: %s", exc)
+                break
+            status.update({d: CONFIRMED for d in pending if free.get(d) is wanted[d]})
+        return DatesWrite(wanted, status, detail)
 
     @staticmethod
-    def _result(writes: list[PriceWrite]) -> WriteResult:
-        def names(*statuses: str) -> str:
-            return ", ".join(dict.fromkeys(
-                _label(w.listing.channel) for w in writes if w.status in statuses))
+    def dates_result(w: DatesWrite) -> WriteResult:
+        """Lo más riesgoso primero: una noche que debía cerrarse y quizá siga a la venta."""
+        notes = []
+        if n := w.count(PENDING, False):
+            notes.append(f"Hostex recibió el cierre, pero {n} noche(s) todavía figuran abiertas: "
+                         "podrían seguir a la venta")
+        if n := w.count(OCCUPIED):
+            notes.append(f"{n} noche(s) tienen una reserva o una solicitud en Hostex y no se abren")
+        if n := w.count(PENDING, True):
+            notes.append(f"Hostex recibió la apertura, pero todavía no la muestra en {n} noche(s)")
+        if n := w.count(REJECTED):
+            notes.append(f"no se pudieron abrir {n} noche(s): {w.detail}")
+        sent = not w.wanted or any(s in (CONFIRMED, PENDING) for s in w.status.values())
+        return WriteResult(sent, not notes, "; ".join(notes) or None,
+                           unconfirmed=len(w.status) - w.count(CONFIRMED))
 
-        if missing := names(REJECTED, NOT_SENT):
+    @staticmethod
+    def _names(writes: list[ListingWrite], *statuses: str) -> str:
+        return ", ".join(dict.fromkeys(
+            _label(w.listing.channel) for w in writes if w.status in statuses))
+
+    @classmethod
+    def _result(cls, writes: list[ListingWrite]) -> WriteResult:
+        if missing := cls._names(writes, REJECTED, NOT_SENT):
             why = next((w.detail for w in writes if w.detail), "")
-            return WriteResult(False, False, f"precio enviado a {names(CONFIRMED, PENDING)}, "
-                                             f"pero no a {missing}: {why}")
-        if pending := names(PENDING):
+            return WriteResult(False, False, f"precio enviado a {cls._names(writes, CONFIRMED, PENDING)}"
+                                             f", pero no a {missing}: {why}")
+        if pending := cls._names(writes, PENDING):
             return WriteResult(True, False, "Hostex recibió el precio, pero todavía no lo muestra "
                                             f"en {pending}")
         return WriteResult(True, True)
+
+    @classmethod
+    def min_stay_result(cls, writes: list[ListingWrite]) -> WriteResult:
+        if missing := cls._names(writes, REJECTED, NOT_SENT):
+            why = next((w.detail for w in writes if w.detail), "")
+            sent = cls._names(writes, CONFIRMED, PENDING, STRICTER)
+            return WriteResult(False, False,
+                               f"estadía mínima enviada a {sent}, pero no a {missing}: {why}")
+        notes = []
+        if pending := cls._names(writes, PENDING):
+            notes.append(f"Hostex recibió la estadía mínima, pero todavía no la muestra en {pending}")
+        if stricter := cls._names(writes, STRICTER):
+            notes.append(f"{stricter} conserva otra regla que exige más noches: cámbiala en Hostex")
+        reached = {w.listing.channel for w in writes if w.status != SKIPPED}
+        left = [w for w in writes if w.listing.channel not in reached]
+        aside = f"StayLever no cambia la estadía mínima de {cls._names(left, SKIPPED)}" if left else ""
+        return WriteResult(True, not notes, "; ".join(x for x in (*notes, aside) if x) or None)
 
     async def set_rate(self, room_external_id: str, day: date, price: Decimal) -> WriteResult:
         return await self.set_rate_range(room_external_id, day, day, price)
@@ -639,9 +819,9 @@ class HostexAdapter:
 
     async def set_calendar_entries(self, room_external_id: str,
                                    entries: list[CalendarEntry]) -> WriteResult:
-        """Solo el precio. Abrir o cerrar fechas todavía no: afecta a todos los canales a la vez.
-        Las noches que se pidieron abiertas y no lo están se informan en `unconfirmed`."""
-        if not self.price_writes:
+        """Primero el precio. Las fechas se tocan solo con el precio confirmado: una noche nunca se
+        abre con el precio viejo o sin precio. Lo que no quedó como se pidió va en `unconfirmed`."""
+        if PRICES not in self.writes:
             return WriteResult(False, False, READ_ONLY)
         if not entries:
             return WriteResult(True, True)
@@ -651,6 +831,13 @@ class HostexAdapter:
                   for d in _days(e.date_from, e.date_to)}
         if not result.verified or not wanted:
             return result
+        if DATES in self.writes:
+            try:
+                dates = self.dates_result(await self.write_dates(room_external_id, wanted))
+            except ChannelError as exc:
+                dates = WriteResult(False, False, str(exc), unconfirmed=len(wanted))
+            return result if dates.verified else WriteResult(
+                True, True, f"precio confirmado; {dates.detail}", unconfirmed=dates.unconfirmed)
         free = (await self.get_availability(
             [room_external_id], min(wanted), max(wanted))).get(room_external_id, {})
         wrong = sum(1 for d, is_open in wanted.items() if free.get(d) != is_open)
@@ -659,15 +846,21 @@ class HostexAdapter:
         return WriteResult(True, True, f"precio confirmado; la disponibilidad de {wrong} noche(s) no "
                                        "se cambió en Hostex", unconfirmed=wrong)
 
-    # --- escrituras que StayLever todavía no hace en Hostex ---
-
     async def set_availability_range(self, room_external_id: str, date_from: date, date_to: date,
                                      num_avail: int) -> WriteResult:
-        return WriteResult(False, False, READ_ONLY)
+        if DATES not in self.writes:
+            return WriteResult(False, False, READ_ONLY)
+        return self.dates_result(await self.write_dates(
+            room_external_id, dict.fromkeys(_days(date_from, date_to), num_avail > 0)))
 
     async def set_min_stay_range(self, room_external_id: str, date_from: date, date_to: date,
                                  nights: int) -> WriteResult:
-        return WriteResult(False, False, READ_ONLY)
+        if MIN_STAY not in self.writes:
+            return WriteResult(False, False, READ_ONLY)
+        return self.min_stay_result(await self.write_min_stay(
+            room_external_id, dict.fromkeys(_days(date_from, date_to), nights)))
+
+    # --- lo que StayLever todavía no hace en Hostex ---
 
     async def set_fixed_price(self, fp: RemoteFixedPrice) -> FixedPriceWriteResult:
         return FixedPriceWriteResult(False, False, fp.external_id, READ_ONLY)

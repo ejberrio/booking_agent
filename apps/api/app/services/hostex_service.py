@@ -4,8 +4,9 @@ Lee la cuenta de Hostex y resume lo que StayLever recibiría de ella. No guarda 
 precios, no cambia el Channel Manager de la cuenta y no escribe nada en Hostex. El resumen no
 lleva nombres ni ningún otro dato de huéspedes.
 
-`demo_prices` (feature 065) prueba el envío de precios contra el Hostex de mentira. Es lo único que
-construye el adaptador con permiso de escribir, y solo en el ambiente de pruebas.
+`demo_write` (features 065 y 066) prueba el envío de precios, estadía mínima y fechas contra el Hostex
+de mentira. Es lo único que construye el adaptador con permiso de escribir, y solo en el ambiente de
+pruebas.
 """
 
 from __future__ import annotations
@@ -27,8 +28,12 @@ from app.channels.errors import (
 from app.channels.factory import HOSTEX_TOKEN
 from app.channels.hostex import (
     CONFIRMED,
+    DATES,
+    MIN_STAY,
+    PRICES,
     SKIPPED,
     HostexAdapter,
+    ListingWrite,
     price_of,
     reference_listing,
 )
@@ -143,42 +148,78 @@ async def check(cm: HostexAdapter, today: date | None = None) -> dict:
     }
 
 
-async def demo_prices(price: Decimal, date_from: date, date_to: date, scenario: str) -> dict:
-    """Envía un precio al Hostex de mentira y cuenta qué quedó en cada anuncio."""
+async def demo_write(action: str, date_from: date, date_to: date, scenario: str = "ok", *,
+                     price: Decimal | None = None, nights: int | None = None) -> dict:
+    """Envía un cambio al Hostex de mentira y cuenta qué quedó. `action`: `price`, `min_stay`,
+    `block` (cerrar noches) u `open` (abrir noches que estaban cerradas)."""
     if not settings.sandbox:
         raise RuntimeError("solo en el ambiente de pruebas")
     from app.channels.hostex_demo import DEMO_TOKEN, demo_client
 
-    client = demo_client(scenario)
-    cm = HostexAdapter(token=DEMO_TOKEN, client=client, retry_base_delay=0, price_writes=True)
+    days = [date_from + timedelta(days=i) for i in range((date_to - date_from).days + 1)]
+    client = demo_client(scenario, closed=days if action == "open" else (),
+                         booked=date_from if scenario == "booked" else None)
+    cm = HostexAdapter(token=DEMO_TOKEN, client=client, retry_base_delay=0,
+                       writes=(PRICES, MIN_STAY, DATES))
     try:
         (prop,) = await cm.get_properties()
-        listings = await cm.listings(prop.external_id)
-
-        async def shown() -> dict:
-            days = await cm.get_listing_calendars(listings, date_from, date_to)
-            return {k: price_of(v[date_from]) for k, v in days.items()}
-
-        before = await shown()
-        nights = (date_to - date_from).days + 1
-        base = {date_from + timedelta(days=i): price for i in range(nights)}
         try:
-            writes = await cm.write_prices(prop.external_id, base)
+            if action == "price":
+                out = await _demo_price(cm, prop.external_id, days, price or Decimal(0))
+            elif action == "min_stay":
+                out = await _demo_min_stay(cm, prop.external_id, days, nights or 0)
+            else:
+                out = await _demo_dates(cm, prop.external_id, days, action == "open")
         except RequestRejected as exc:
-            return {"sent": False, "detail": str(exc), "nights": nights, "listings": []}
-        after = await shown()
-        read = await cm.get_rates(prop.external_id, date_from, date_to)
-        return {
-            "sent": True, "detail": None, "nights": nights,
-            "confirmed": all(w.status in (CONFIRMED, SKIPPED) for w in writes),
-            # La sincronización compara noche a noche: si no es igual, abre una diferencia.
-            "read_back": str(read[0].price), "matches": all(r.price == price for r in read),
-            "listings": [{
-                "channel": w.listing.channel, "currency": w.listing.currency, "status": w.status,
-                "ratio": w.ratio.label,
-                "before": str(before[w.listing.key]), "after": str(after[w.listing.key]),
-                "sent": str(w.prices[date_from]) if w.prices else None, "detail": w.detail,
-            } for w in writes],
-        }
+            out = {"sent": False, "detail": str(exc)}
+        return {"action": action, "nights": len(days), "confirmed": False, "detail": None,
+                "listings": [], "days": [], "read_back": None, "matches": None, **out}
     finally:
         await client.aclose()
+
+
+async def _demo_price(cm: HostexAdapter, prop: str, days: list[date], price: Decimal) -> dict:
+    before = await _shown(cm, prop, days, price_of)
+    writes = await cm.write_prices(prop, dict.fromkeys(days, price))
+    after = await _shown(cm, prop, days, price_of)
+    read = await cm.get_rates(prop, days[0], days[-1])
+    return {
+        "sent": True, "confirmed": all(w.status in (CONFIRMED, SKIPPED) for w in writes),
+        # La sincronización compara noche a noche: si no es igual, abre una diferencia.
+        "read_back": str(read[0].price), "matches": all(r.price == price for r in read),
+        "listings": _demo_rows(writes, days[0], before, after),
+    }
+
+
+async def _demo_min_stay(cm: HostexAdapter, prop: str, days: list[date], nights: int) -> dict:
+    before = await _shown(cm, prop, days, cm.min_stay_of)
+    writes = await cm.write_min_stay(prop, dict.fromkeys(days, nights))
+    result = cm.min_stay_result(writes)
+    return {"sent": True, "confirmed": result.verified, "detail": result.detail,
+            "listings": _demo_rows(writes, days[0], before,
+                                   await _shown(cm, prop, days, cm.min_stay_of))}
+
+
+async def _demo_dates(cm: HostexAdapter, prop: str, days: list[date], is_open: bool) -> dict:
+    before = (await cm.get_availability([prop], days[0], days[-1]))[prop]
+    write = await cm.write_dates(prop, dict.fromkeys(days, is_open))
+    after = (await cm.get_availability([prop], days[0], days[-1]))[prop]
+    result = cm.dates_result(write)
+    return {"sent": True, "confirmed": result.verified, "detail": result.detail,
+            "days": [{"date": d.isoformat(), "before": before[d], "after": after[d],
+                      "status": write.status[d]} for d in days]}
+
+
+async def _shown(cm: HostexAdapter, prop: str, days: list[date], read) -> dict:
+    """Lo que muestra cada anuncio en la primera noche."""
+    cals = await cm.get_listing_calendars(await cm.listings(prop), days[0], days[-1])
+    return {k: read(v[days[0]]) for k, v in cals.items()}
+
+
+def _demo_rows(writes: list[ListingWrite], first: date, before: dict, after: dict) -> list[dict]:
+    return [{
+        "channel": w.listing.channel, "currency": w.listing.currency, "status": w.status,
+        "ratio": w.ratio.label,
+        "before": str(before[w.listing.key]), "after": str(after[w.listing.key]),
+        "sent": str(w.values[first]) if w.values else None, "detail": w.detail,
+    } for w in writes]

@@ -10,7 +10,7 @@ from decimal import Decimal
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,6 +21,7 @@ from app.channels.factory import (
     is_manual,
     provider_of,
 )
+from app.channels.hostex_demo import SCENARIOS
 from app.core.config import settings
 from app.core.context import RequestContext, require_ctx, require_platform_admin
 from app.db.cross_account import property_taken_elsewhere
@@ -235,23 +236,35 @@ async def hostex_status(session: AsyncSession = Depends(get_session)):
     return {"sandbox": settings.sandbox, "has_token": bool(token)}
 
 
-class HostexDemoPriceIn(BaseModel):
-    price: Decimal = Field(gt=0, le=100_000_000)
+class HostexDemoWriteIn(BaseModel):
+    action: Literal["price", "min_stay", "block", "open"]
+    price: Decimal | None = Field(default=None, gt=0, le=100_000_000)
+    nights: int | None = Field(default=None, ge=1, le=30)
     date_from: date
     date_to: date
-    scenario: Literal["ok", "slow", "partial", "currency"] = "ok"
+    scenario: str = Field(default="ok", max_length=20)
+
+    @model_validator(mode="after")
+    def _complete(self):
+        if self.scenario not in SCENARIOS[self.action]:
+            raise ValueError("ese caso no existe para este cambio")
+        if (self.action == "price" and self.price is None) or (
+                self.action == "min_stay" and self.nights is None):
+            raise ValueError("falta el valor que se va a enviar")
+        return self
 
 
-@router.post("/hostex/demo-price", dependencies=[Depends(require_platform_admin)])
-async def hostex_demo_price(req: HostexDemoPriceIn):
-    """Feature 065: probar el envío de precios con datos de ejemplo. Fuera del ambiente de pruebas
-    no existe: StayLever todavía no escribe en Hostex."""
+@router.post("/hostex/demo-write", dependencies=[Depends(require_platform_admin)])
+async def hostex_demo_write(req: HostexDemoWriteIn):
+    """Features 065 y 066: probar los envíos a Hostex con datos de ejemplo. Fuera del ambiente de
+    pruebas no existe: StayLever todavía no escribe en Hostex."""
     if not settings.sandbox:
         raise HTTPException(status_code=404, detail="Not Found")
     if req.date_from < date.today() or not 0 <= (req.date_to - req.date_from).days < 60:
         raise HTTPException(
             status_code=422, detail="Elige entre 1 y 60 noches, desde hoy en adelante")
-    return await hostex_service.demo_prices(req.price, req.date_from, req.date_to, req.scenario)
+    return await hostex_service.demo_write(req.action, req.date_from, req.date_to, req.scenario,
+                                           price=req.price, nights=req.nights)
 
 
 class HostexCheckIn(BaseModel):
