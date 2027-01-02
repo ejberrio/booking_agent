@@ -41,6 +41,14 @@ dentro de una transacción que siempre se deshace. Responde 404 fuera de ese amb
 - **Confirmar con una cuenta real que los dos números coinciden** en Airbnb y en Booking.com. La
   documentación de Hostex solo dice «el número de la reserva en el canal». Si son del mismo tipo pero
   distintos, no se reconocería ninguna: la activación debe mostrar el resultado antes de aplicarlo.
+- **Valores de las estancias en curso y futuras.** Pasan a los que informe Hostex. Si los calcula distinto
+  que Beds24, esos meses se mueven: la vista previa debe compararlos. Lo mismo con una estancia pasada que
+  no tenía valor: se completa con el de Hostex.
+- **Identificadores guardados en otra parte.** Reconocer una reserva cambia su `external_ref`. Un aviso
+  viejo del celular (`/messages?booking=…`) o una respuesta del chat sin confirmar apuntarían al anterior:
+  se decide con los mensajes. El registro de avisos de Beds24 es solo histórico.
+- **Mismo número, cancelada y vuelta a reservar.** Si coexisten, queda como dudosa: el número no se
+  desempata por estado.
 - **Enlazar el apartamento.** La activación debe pasar la propiedad y la unidad a Hostex antes de
   sincronizar; si no, se crearía un apartamento nuevo. Aquí se parte de que ya están enlazadas.
 - **Mostrar las reservas sin reconocer.** Hoy la web solo cuenta las incidencias.

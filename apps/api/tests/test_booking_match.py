@@ -167,10 +167,12 @@ async def test_ida_y_vuelta(session):
 
 async def test_no_toca_reservas_del_anfitrion_ni_de_ical(session):
     await switched(session, ("host-1", None, 10, 13, {"provider": None, "source": "host"}),
-                   ("ical:booking:x", None, 40, 42, {"provider": None}))
+                   ("ical:booking:x", None, 40, 42, {"provider": None}),
+                   # aunque alguien la marcara con un Channel Manager, sigue siendo del anfitrión
+                   ("host-2", "5001", 10, 13, {"source": "host"}))
     await sync(session, remote("h1", "5001"))
     refs = {b.external_ref for b in await rows(session)}
-    assert refs == {"host-1", "ical:booking:x", "h1"} and await issues(session) == []
+    assert refs == {"host-1", "host-2", "ical:booking:x", "h1"} and await issues(session) == []
 
 
 async def test_la_estancia_pasada_dudosa_no_se_importa_y_la_futura_si(session):
@@ -312,3 +314,24 @@ async def test_demostracion_del_cambio(client, session):  # noqa: F811
     assert D(r["past_income_before"]) == D(r["past_income_after"]) == D(1_440_000)
     assert len(r["notices"]) == 1
     assert await count() == before and session.info.get(PROVIDER_KEY) != "hostex"
+
+
+async def test_la_demostracion_no_existe_fuera_del_ambiente_de_pruebas(client, session, monkeypatch):  # noqa: F811
+    import app.api.routes.connection as routes
+    from app.services import hostex_service
+
+    async def never(*_):
+        raise AssertionError("no debe correr")
+
+    monkeypatch.setattr(routes.settings, "channel_mode", "live")
+    monkeypatch.setattr(hostex_service, "demo_switch", never)
+    assert not routes.settings.sandbox
+    assert (await client.post("/connection/hostex/demo-switch")).status_code == 404
+
+
+async def test_la_demostracion_es_solo_del_administrador(client, session):  # noqa: F811
+    from app.core.context import RequestContext, require_ctx
+    from app.main import app
+
+    app.dependency_overrides[require_ctx] = lambda: RequestContext(account_id=1, user_id=5)
+    assert (await client.post("/connection/hostex/demo-switch")).status_code == 403
