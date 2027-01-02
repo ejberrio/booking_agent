@@ -83,6 +83,8 @@ class RemoteBooking:
     amount: Decimal | None = None
     commission: Decimal | None = None
     currency: str | None = None
+    # Feature 067: número de la reserva en el canal de venta (no el del Channel Manager).
+    channel_ref: str | None = None
 
 
 @dataclass(frozen=True)

@@ -356,6 +356,12 @@ const PATTERNS: Pattern[] = [
     en: (m) => `price confirmed; availability for ${m[1]} night(s) was not changed in Hostex`,
     pt: (m) => `preço confirmado; a disponibilidade de ${m[1]} noite(s) não foi alterada no Hostex`,
   },
+  {
+    // Feature 067: `venta directa` es el único origen que se traduce.
+    re: /^La reserva de (.+?) del (\S+) al (\S+) llegó por (\w+) y no se reconoce en (\w+)\. StayLever la conserva: revisa si sigue vigente y que esas noches estén cerradas$/,
+    en: (m) => `The ${m[1] === "venta directa" ? "direct" : m[1]} booking from ${m[2]} to ${m[3]} (day/month) came through ${m[4]} and isn't recognized in ${m[5]}. StayLever keeps it: check that it's still valid and that those nights are closed`,
+    pt: (m) => `A reserva ${m[1] === "venta directa" ? "direta" : `de ${m[1]}`} de ${m[2]} a ${m[3]} veio pelo ${m[4]} e não é reconhecida no ${m[5]}. O StayLever a mantém: confira se continua válida e se essas noites estão fechadas`,
+  },
   { re: /^precio confirmado$/, en: () => "price confirmed", pt: () => "preço confirmado" },
   {
     re: /^Hostex recibió el cierre, pero (\d+) noche\(s\) todavía figuran abiertas: podrían seguir a la venta$/,

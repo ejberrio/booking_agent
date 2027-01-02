@@ -267,6 +267,15 @@ async def hostex_demo_write(req: HostexDemoWriteIn):
                                            price=req.price, nights=req.nights)
 
 
+@router.post("/hostex/demo-switch", dependencies=[Depends(require_platform_admin)])
+async def hostex_demo_switch(session: AsyncSession = Depends(get_session)):
+    """Feature 067: qué pasaría con las reservas al cambiar a Hostex, con un apartamento inventado.
+    No guarda nada. Fuera del ambiente de pruebas no existe."""
+    if not settings.sandbox:
+        raise HTTPException(status_code=404, detail="Not Found")
+    return await hostex_service.demo_switch(session)
+
+
 class HostexCheckIn(BaseModel):
     token: str | None = Field(default=None, max_length=400)  # None = la ya guardada
 

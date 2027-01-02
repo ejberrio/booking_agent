@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { HostexSwitchTest } from "@/components/connection/hostex-switch-test";
 import { HostexWriteTest } from "@/components/connection/hostex-write-test";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -124,6 +125,7 @@ export function HostexCheck() {
         </div>
       )}
       {sandbox && <HostexWriteTest />}
+      {sandbox && <HostexSwitchTest />}
     </Card>
   );
 }

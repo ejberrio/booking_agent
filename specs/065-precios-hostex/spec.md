@@ -50,7 +50,7 @@ dólares. `POST /connection/hostex/demo-write` responde 404 fuera de ese ambient
 - Si `pricing_ratios` cambia cuando el anfitrión ajusta la proporción en Hostex sin reenviar precios:
   hasta el siguiente envío, la lectura daría otro precio base y se marcaría como diferencia.
 - Otra forma de publicar Ofertas.
-- Reservas ya importadas, mensajes, avisos en tiempo real y la activación (064).
+- Reservas ya importadas (`067-reservas-hostex`), mensajes, avisos en tiempo real y la activación (064).
 
 ## Verificación
 Las pruebas usan respuestas armadas con la documentación. Comprueban las reglas de StayLever; no son

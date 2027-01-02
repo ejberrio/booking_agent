@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.channels.base import ChannelManager, RemoteFixedPrice
 from app.channels.errors import AuthError, ChannelError, PlanRequired
 from app.models.booking import Booking
-from app.services import currency_guard
+from app.services import booking_match, currency_guard
 from app.services.privacy_service import keep_guest_name
 from app.models.calendar import CalendarDay, Rate
 from app.models.enums import (
@@ -256,8 +256,11 @@ async def import_remote(
     props = await adapter.get_properties()
     # Feature 044: solo las habitaciones elegidas en el asistente (None = todas) y una propiedad
     # conectada a otra cuenta se salta sin detener las demás.
+    from app.channels.factory import is_manual, provider_of
     from app.services import connection_service
 
+    provider = None if is_manual(session) else provider_of(session)
+    synced_units: list[int] = []
     selected = await connection_service.selected_rooms(session)
     imported = 0
     taken: list[str] = []
@@ -359,21 +362,31 @@ async def import_remote(
         # Feature 042: un año hacia atrás para que la rentabilidad mensual tenga el valor y la
         # comisión de las estancias pasadas (una sola consulta; sin esto el CM solo da futuras).
         since = today - timedelta(days=BOOKING_HISTORY_DAYS)
-        for rb in await adapter.get_bookings(rp.external_id, since=since):
-            unit = units_by_room.get(rb.room_external_id)
-            if unit is None:
-                continue
-            kind = _map_channel(rb.channel)
-            status = (
-                BookingStatus.cancelled if rb.status == "cancelled" else BookingStatus.confirmed
-            )
+        incoming = [
+            booking_match.Incoming(
+                rb, units_by_room[rb.room_external_id].id, _map_channel(rb.channel),
+                BookingStatus.cancelled if rb.status == "cancelled" else BookingStatus.confirmed)
+            for rb in await adapter.get_bookings(rp.external_id, since=since)
+            if rb.room_external_id in units_by_room
+        ]
+        # Feature 067: tras cambiar de Channel Manager, las que ya estaban pasan a apuntar al nuevo
+        # y siguen por el camino normal, como una reserva conocida.
+        doubtful: set[str] = set()
+        if provider:
+            unit_ids = [u.id for u in units_by_room.values()]
+            synced_units += unit_ids
+            doubtful = await booking_match.adopt(session, incoming, unit_ids, provider, today)
+        for item in incoming:
+            rb, kind, status = item.remote, item.kind, item.status
+            if rb.external_id in doubtful and rb.check_out <= today:
+                continue  # estancia pasada que quizá ya está: no se cuenta el ingreso dos veces
             res = await session.execute(
                 select(Booking).where(Booking.external_ref == rb.external_id)
             )
             existing_booking = res.scalar_one_or_none()
             if existing_booking is None:
                 new_booking = Booking(
-                    unit_type_id=unit.id,
+                    unit_type_id=item.unit_id,
                     channel_kind=kind,
                     check_in=rb.check_in,
                     check_out=rb.check_out,
@@ -384,12 +397,22 @@ async def import_remote(
                     amount=rb.amount,
                     commission=rb.commission,
                     currency=rb.currency,
+                    provider=provider,
+                    channel_ref=rb.channel_ref,
                 )
                 session.add(new_booking)
                 created += 1
                 if status is BookingStatus.confirmed:
                     _event("new", new_booking)
             else:
+                # Sin aviso ni conteo: el anfitrión no ve ningún cambio.
+                if rb.channel_ref and existing_booking.channel_ref != rb.channel_ref:
+                    existing_booking.channel_ref = rb.channel_ref
+                if existing_booking.provider is None and existing_booking.source == "channel" and (
+                    not rb.external_id.startswith("ical:")
+                ):
+                    existing_booking.provider = provider  # entró mientras se desplegaba la 067
+                keep_amount = booking_match.keeps_amount(existing_booking)
                 changed = False
                 was_status = existing_booking.status
                 was_dates = (existing_booking.check_in, existing_booking.check_out)
@@ -415,7 +438,7 @@ async def import_remote(
                     existing_booking.guest_name = rb.guest_name
                     changed = True
                 # El valor no es un "cambio" que avisar: solo se actualiza si el CM lo reporta.
-                if rb.amount is not None and (
+                if rb.amount is not None and not keep_amount and (
                     existing_booking.amount != rb.amount
                     or existing_booking.commission != rb.commission
                     or existing_booking.currency != rb.currency
@@ -433,6 +456,8 @@ async def import_remote(
                 ):
                     _event("modified", existing_booking)
 
+    if provider and synced_units:
+        issues += await booking_match.track(session, synced_units, provider, today, run.id)
     # Feature 044: reservas de iCal (de cuando la cuenta estaba sin conexión) que ahora llegan
     # también desde Beds24 → manda Beds24 y se quita el duplicado.
     await _drop_ical_duplicates(session)

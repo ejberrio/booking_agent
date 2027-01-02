@@ -581,7 +581,8 @@ class HostexAdapter:
             out[str(code)] = RemoteBooking(
                 external_id=str(code), room_external_id=str(prop), check_in=a, check_out=b,
                 status=status, channel=channel_token(r.get("channel_type")),
-                guest_name=str(r.get("guest_name") or "").strip() or None, **_money(r),
+                guest_name=str(r.get("guest_name") or "").strip() or None,
+                channel_ref=str(r.get("channel_id") or "").strip()[:120] or None, **_money(r),
             )
         return list(out.values())
 

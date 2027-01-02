@@ -16,6 +16,7 @@ from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.channels.errors import (
@@ -223,3 +224,89 @@ def _demo_rows(writes: list[ListingWrite], first: date, before: dict, after: dic
         "before": str(before[w.listing.key]), "after": str(after[w.listing.key]),
         "sent": str(w.values[first]) if w.values else None, "detail": w.detail,
     } for w in writes]
+
+
+async def demo_switch(session: AsyncSession) -> dict:
+    """Feature 067: cambia un apartamento inventado de Beds24 a Hostex y cuenta qué pasó con sus
+    reservas. Corre la sincronización de verdad dentro de una transacción que SIEMPRE se deshace:
+    no queda nada guardado. No lee las reservas de la cuenta ni envía avisos."""
+    if not settings.sandbox:
+        raise RuntimeError("solo en el ambiente de pruebas")
+    from app.channels.factory import PROVIDER_KEY
+    from app.channels.hostex_demo import DEMO_TOKEN, SWITCH, demo_client, switch_stays
+    from app.models.booking import Booking
+    from app.models.enums import BookingStatus, ChannelKind, Provider, SyncIssueKind
+    from app.models.property import Property, UnitType
+    from app.models.sync import SyncIssue
+    from app.services import booking_match, connection_service, sync_service
+
+    today = date.today()
+    client = demo_client(stays=switch_stays(today))
+    cm = HostexAdapter(token=DEMO_TOKEN, client=client, retry_base_delay=0)
+    previous = session.info.get(PROVIDER_KEY)
+    try:
+        # El apartamento ya apunta a Hostex; sus reservas son las que trajo Beds24.
+        prop = Property(name="Apartamento de ejemplo", provider=Provider.hostex.value,
+                        external_ref="1001")
+        session.add(prop)
+        await session.flush()
+        unit = UnitType(property_id=prop.id, name="Apartamento de ejemplo", external_ref="1001")
+        session.add(unit)
+        await session.flush()
+        old: dict[str, Booking] = {}
+        for i, (case, channel, x, _) in enumerate(SWITCH):
+            if x:
+                start = today + timedelta(days=x.start)
+                old[case] = Booking(
+                    unit_type_id=unit.id, channel_kind=ChannelKind(channel), check_in=start,
+                    check_out=start + timedelta(days=x.nights), status=BookingStatus(x.status),
+                    external_ref=f"demo-{i}", provider=Provider.beds24.value, channel_ref=x.number,
+                    amount=Decimal(x.amount), currency="COP")
+        session.add_all(old.values())
+        await session.flush()
+        before = {case: _stay(b) for case, b in old.items()}
+        (await connection_service.get(session)).selected_rooms = None
+        session.info[PROVIDER_KEY] = Provider.hostex.value
+        events: list = []
+        await sync_service.import_remote(session, cm, today, today + timedelta(days=1), events)
+        rows = {b.id: b for b in (await session.execute(
+            select(Booking).where(Booking.unit_type_id == unit.id)
+            .execution_options(populate_existing=True))).scalars()}
+        notices = (await session.execute(
+            select(SyncIssue).where(SyncIssue.kind == SyncIssueKind.booking_unmatched,
+                                    SyncIssue.entity_ref.in_(
+                                        [f"booking:{i} provider:hostex" for i in rows]))
+        )).scalars().all()
+        alerts = {e.ref: e.kind for e in events}
+        cases = []
+        for case, channel, x, y in SWITCH:
+            row = rows[old[case].id] if x else next(
+                b for b in rows.values() if b.external_ref == f"0-{case}")
+            adopted = row.adopted_on is not None
+            same = x and y and booking_match.number(x.number) == booking_match.number(y.number)
+            cases.append({
+                "case": case, "channel": channel, "before": before.get(case), "after": _stay(row),
+                "result": ("number" if same else "dates") if adopted else "kept" if x else "new",
+                "alert": alerts.get(row.external_ref),
+            })
+
+        def past(items) -> str:
+            return str(sum((b.amount or Decimal(0) for b in items if b.check_out <= today
+                            and b.status == BookingStatus.confirmed), Decimal(0)))
+
+        return {
+            "cases": cases, "bookings_before": len(old), "bookings_after": len(rows),
+            "past_income_before": str(sum(Decimal(v["amount"]) for v in before.values()
+                                          if v["check_out"] <= today.isoformat())),
+            "past_income_after": past(rows.values()),
+            "notices": [n.detail for n in notices],
+        }
+    finally:
+        await session.rollback()
+        session.info[PROVIDER_KEY] = previous
+        await client.aclose()
+
+
+def _stay(b) -> dict:
+    return {"check_in": b.check_in.isoformat(), "check_out": b.check_out.isoformat(),
+            "status": b.status.value, "amount": str(b.amount or 0)}

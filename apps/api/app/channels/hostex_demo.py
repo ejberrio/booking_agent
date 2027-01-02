@@ -38,6 +38,7 @@ class _State:
     min_stay: dict = field(default_factory=dict)
     closed: set[date] = field(default_factory=set)
     booked: date | None = None  # una reserva de una noche, además de las de ejemplo
+    stays: list[dict] | None = None  # en vez de las de ejemplo (feature 067)
 
 
 def _fail(code: int) -> httpx.Response:
@@ -54,6 +55,8 @@ def _money(amount: int, currency: str = "COP") -> dict:
 
 
 def _reservations(state: _State) -> list[dict]:
+    if state.stays is not None:
+        return state.stays
     today = date.today()
 
     def stay(n: int, channel: str, start: int, nights: int, amount: int, fee: int,
@@ -61,6 +64,7 @@ def _reservations(state: _State) -> list[dict]:
         a = today + timedelta(days=start)
         return {
             "reservation_code": f"0-DEMO{n}", "stay_code": f"0-DEMO{n}", "property_id": 1001,
+            "channel_id": f"DEMO{n}",
             "channel_type": channel, "listing_id": "demo", "status": status,
             "check_in_date": a.isoformat(),
             "check_out_date": (a + timedelta(days=nights)).isoformat(),
@@ -77,6 +81,45 @@ def _reservations(state: _State) -> list[dict]:
         *([stay(6, "booking.com", (state.booked - today).days, 1, 350_000, 52_500)]
           if state.booked else []),
     ]
+
+
+@dataclass(frozen=True)
+class _Side:
+    """La misma reserva vista por un Channel Manager. `start`: días desde hoy."""
+
+    number: str
+    start: int
+    nights: int
+    amount: int
+    status: str = "confirmed"
+
+
+#: Cambio de Beds24 a Hostex (feature 067): (caso, canal, en Beds24, en Hostex).
+SWITCH: tuple[tuple[str, str, _Side | None, _Side | None], ...] = (
+    ("same", "booking", _Side("5000000001", 10, 3, 1_080_000), _Side("5000000001", 10, 3, 1_080_000)),
+    ("moved", "airbnb", _Side("HMDEMO0001", 20, 3, 990_000), _Side("HMDEMO0001", 21, 4, 1_320_000)),
+    ("cancelled", "booking", _Side("5000000002", 30, 2, 720_000),
+     _Side("5000000002", 30, 2, 720_000, "cancelled")),
+    # Hostex informa otro tipo de número: solo coinciden las fechas.
+    ("by_dates", "airbnb", _Side("HMDEMO0002", 40, 2, 690_000), _Side("900000000000000001", 40, 2, 690_000)),
+    ("finished", "booking", _Side("5000000003", -20, 4, 1_440_000), _Side("5000000003", -20, 4, 1_300_000)),
+    ("only_new", "airbnb", None, _Side("HMDEMO0003", 50, 2, 700_000)),
+    ("only_old", "booking", _Side("5000000004", 60, 2, 740_000), None),
+)
+
+
+def switch_stays(today: date) -> list[dict]:
+    """Lo que Hostex devuelve en la prueba del cambio."""
+    return [{
+        "reservation_code": f"0-{case}", "stay_code": f"0-{case}", "property_id": 1001,
+        "channel_id": x.number, "listing_id": "demo",
+        "channel_type": "booking.com" if channel == "booking" else channel,
+        "status": "cancelled" if x.status == "cancelled" else "accepted",
+        "check_in_date": (today + timedelta(days=x.start)).isoformat(),
+        "check_out_date": (today + timedelta(days=x.start + x.nights)).isoformat(),
+        "guest_name": "Huésped de ejemplo",
+        "rates": {"rate": _money(x.amount), "commission": _money(x.amount * 15 // 100)},
+    } for case, channel, _, x in SWITCH if x]
 
 
 def _base(d: date) -> int:
@@ -180,7 +223,7 @@ def _handler(request: httpx.Request, state: _State) -> httpx.Response:
 
 
 def demo_client(scenario: str = "ok", closed: Iterable[date] = (),
-                booked: date | None = None) -> httpx.AsyncClient:
-    state = _State(scenario=scenario, closed=set(closed), booked=booked)
+                booked: date | None = None, stays: list[dict] | None = None) -> httpx.AsyncClient:
+    state = _State(scenario=scenario, closed=set(closed), booked=booked, stays=stays)
     return httpx.AsyncClient(
         transport=httpx.MockTransport(lambda request: _handler(request, state)))

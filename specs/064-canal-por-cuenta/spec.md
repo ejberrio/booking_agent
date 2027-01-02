@@ -40,7 +40,7 @@ filas. El valor del enum no se puede quitar al revertir (límite de PostgreSQL);
 ## Pendiente (063, entregas 2 y 3)
 - Escrituras en Hostex: los precios están en `065-precios-hostex`, sin activar. Falta el resto.
 - Qué hacer si los anuncios de una propiedad tienen monedas distintas: hoy no se escribe en ninguno.
-- Reconocer reservas ya importadas: `Booking.external_ref` todavía no distingue el canal.
+- Reconocer reservas ya importadas: en `067-reservas-hostex`, sin activar.
 - Mensajes y avisos en tiempo real de Hostex, y la activación.
 - La pantalla de bienvenida (cuenta sin apartamentos) solo ofrece Beds24, y Mensajes supone que el
   canal los entrega: con Hostex mostraría la bandeja vacía si el adaptador no dice lo contrario.

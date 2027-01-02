@@ -343,6 +343,7 @@ class Beds24V2Adapter:
                     guest_name=(
                         f"{b.get('firstName') or ''} {b.get('lastName') or ''}".strip() or None
                     ),
+                    channel_ref=str(b.get("apiReference") or "").strip()[:120] or None,
                     **_money(b),
                 )
             )

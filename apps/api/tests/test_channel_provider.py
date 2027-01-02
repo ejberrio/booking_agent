@@ -342,7 +342,13 @@ def test_ningun_codigo_activa_hostex_todavia():
             for line in f.read_text().splitlines():
                 if sets.search(line):
                     found.append(f"{f.name}: {line.strip()}")
-    assert found == []
+    # Feature 067: marcan una reserva y el apartamento inventado de la prueba (que se deshace), no
+    # la conexión de la cuenta.
+    assert sorted(found) == [
+        "booking_match.py: row.provider = provider",
+        'hostex_service.py: prop = Property(name="Apartamento de ejemplo", provider=Provider.hostex.value,',
+        "sync_service.py: existing_booking.provider = provider  # entró mientras se desplegaba la 067",
+    ]
 
 
 async def test_una_conexion_nueva_nace_en_beds24(session):

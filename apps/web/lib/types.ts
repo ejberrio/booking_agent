@@ -787,6 +787,17 @@ export type HostexDemoWrite = {
   }[];
   days: HostexDemoDay[];
 };
+// Feature 067: qué pasa con las reservas al cambiar de Beds24 a Hostex, con un apartamento inventado.
+export type HostexStay = { check_in: string; check_out: string; status: string; amount: string };
+export type HostexSwitchCase = {
+  case: "same" | "moved" | "cancelled" | "by_dates" | "finished" | "only_new" | "only_old";
+  channel: string; before: HostexStay | null; after: HostexStay;
+  result: "number" | "dates" | "new" | "kept"; alert: "new" | "modified" | "cancelled" | null;
+};
+export type HostexDemoSwitch = {
+  cases: HostexSwitchCase[]; bookings_before: number; bookings_after: number;
+  past_income_before: string; past_income_after: string; notices: string[];
+};
 export type HostexProperty = {
   id: string; name: string; currency: string | null; listings: HostexListing[]; flags: string[];
   nights: number; free_nights: number;

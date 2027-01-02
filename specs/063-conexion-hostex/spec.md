@@ -55,7 +55,7 @@ Todo sin medir con una cuenta real. Falta lo demás.
 
 ## Entrega 3: cambiar el apartamento. Requisitos
 - Conservar la unidad y su historial. Las reservas que ya vinieron de Beds24 llegarán con otro
-  identificador: hay que reconocerlas para no duplicar ingresos.
+  identificador: hay que reconocerlas para no duplicar ingresos. Listo en `067-reservas-hostex`.
 - Primera importación sin avisos al celular.
 - Mensajes de huéspedes y avisos en tiempo real funcionando antes del cambio.
 - El anfitrión decide el día. Beds24 se cancela al final, con cada canal ya revisado.

@@ -37,5 +37,12 @@ class Booking(Base, AccountOwned, TimestampMixin):
     # Feature 052: "channel" = llegó de un canal/iCal; "host" = reserva directa que el anfitrión
     # registró a mano (external_ref "host-…"; la sync y el iCal nunca la tocan).
     source: Mapped[str] = mapped_column(String(10), default="channel", server_default="channel")
+    # Feature 067: Channel Manager que la trajo (None = iCal, a mano o sin conexión) y el número de
+    # reserva del canal, lo único que dos Channel Managers tienen en común. No es único: un pedido
+    # con varias estancias lo repite. Es un identificador de la reserva: nunca en logs ni a la IA.
+    provider: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    channel_ref: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # Día en que se reconoció al cambiar de Channel Manager (`booking_match`).
+    adopted_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     # Aseo de esta estancia; None = el valor por defecto de Rentabilidad.
     cleaning_cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)

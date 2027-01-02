@@ -2,6 +2,7 @@ import { getActiveLang } from "@/lib/i18n/core";
 import { trServer } from "@/lib/i18n/server-messages";
 import type {
   HostFactList,
+  HostexDemoSwitch,
   HostexDemoWrite,
   HostexDemoWriteInput,
   HostexReport,
@@ -520,6 +521,7 @@ export const api = {
   // Features 065 y 066: solo existe en el ambiente de pruebas, con un Hostex de ejemplo.
   hostexDemoWrite: (body: HostexDemoWriteInput) =>
     req<HostexDemoWrite>(`/connection/hostex/demo-write`, { method: "POST", body: JSON.stringify(body) }),
+  hostexDemoSwitch: () => req<HostexDemoSwitch>(`/connection/hostex/demo-switch`, { method: "POST" }),
 
   // Sync
   testConnection: () => req<ConnectionStatus>(`/sync/test`, { method: "POST" }),

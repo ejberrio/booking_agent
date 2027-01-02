@@ -98,6 +98,7 @@ class SyncIssueKind(str, enum.Enum):
     price_discrepancy = "price_discrepancy"
     write_unverified = "write_unverified"
     rate_limited = "rate_limited"
+    booking_unmatched = "booking_unmatched"  # feature 067: el nuevo Channel Manager no la trae
 
 
 class IssueStatus(str, enum.Enum):
